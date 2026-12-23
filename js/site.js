@@ -210,6 +210,34 @@
     onChange(cur);
   };
 
+  /* ---------- zoom switch for one map: Local / Northeast / Nationwide, remembered under key ---------- */
+  WX.zoomSwitch = function (el, key, onChange) {
+    var opts = [['local', 'Local'], ['ne', 'Northeast'], ['conus', 'Nationwide']];
+    var cur = 'ne';
+    try { var saved = localStorage.getItem(key); if (opts.some(function (o) { return o[0] === saved; })) cur = saved; } catch (e) {}
+    el.innerHTML = '';
+    opts.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = p[1];
+      b.dataset.region = p[0];
+      b.setAttribute('aria-pressed', p[0] === cur ? 'true' : 'false');
+      if (p[0] === cur) b.className = 'on';
+      b.addEventListener('click', function () {
+        if (p[0] === cur) return;
+        cur = p[0];
+        try { localStorage.setItem(key, cur); } catch (e) {}
+        Array.prototype.forEach.call(el.querySelectorAll('button'), function (x) {
+          x.className = x.dataset.region === cur ? 'on' : '';
+          x.setAttribute('aria-pressed', x.dataset.region === cur ? 'true' : 'false');
+        });
+        onChange(cur);
+      });
+      el.appendChild(b);
+    });
+    onChange(cur);
+  };
+
   /* ---------- text products from the NWS API ---------- */
   WX.loadProduct = function (el, type, office) {
     el.textContent = 'Loading ' + type + ' ' + office + '...';
@@ -275,6 +303,8 @@
     conus: { bbox: [-125, 24, -66, 50], counties: false },
     ne: { bbox: [-80.8, 40.3, -66.7, 47.6], counties: true }
   };
+  /* Local: Sullivan County NH and Windsor County VT with the surrounding counties. */
+  WX.VIEWS.local = { bbox: [-73.9, 42.55, -71.1, 44.55], counties: true };
 
   /* Set up a canvas for a view; returns {ctx, px(lon,lat), w, h, top} */
   WX.setupCanvas = function (canvas, view, width, titleH) {

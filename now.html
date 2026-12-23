@@ -20,8 +20,8 @@
 
 <h2>Now</h2>
 <p class="lead">Watches, warnings and advisories, radar, lightning. Click a thumbnail to enlarge; X or Esc closes.</p>
-<div id="rs"></div>
 <h3>Watches, warnings and advisories (old wwa.gif style, drawn live in the browser)</h3>
+<div id="zs" class="region-switch" aria-label="Map zoom"></div>
 <div id="g-wwa"></div>
 <p class="small">Source: <a href="https://www.spc.noaa.gov/products/wwa/" target="_blank" rel="noopener">SPC watch/warning/advisory map</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a>. Data from api.weather.gov (opens in a new tab).</p>
 <p class="small">Outlines only, as on the old SPC wwa.gif: severe thunderstorm blue, tornado red, flood and flash flood green, winter yellow for advisories, white for watches, pink for warnings. Severe thunderstorm and tornado warnings also get a diamond in each warned county. Other alert types are not shown.</p>
@@ -31,6 +31,7 @@
 <p class="small">Drawn from the outage data by php/outages.php, refreshed when the page is opened (at most every 15 minutes). Sullivan NH and Windsor VT are outlined in blue.</p>
 
 <h3>Radar</h3>
+<div id="rs"></div>
 <div id="g-radar"></div>
 <p class="small">Source: <a href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar</a>, <a href="https://weather.cod.edu/satrad/nexrad/" target="_blank" rel="noopener">COD NEXRAD Albany</a> (opens in a new tab).</p>
 <h3>Lightning</h3>
@@ -52,10 +53,14 @@
 
 (function () {
   var WX = window.WX;
-  WX.regionSwitch(document.getElementById('rs'), function (region) {
+  /* Zoom for the watches, warnings and advisories map only: Local / Northeast / Nationwide, remembered in wxwwazoom. */
+  WX.zoomSwitch(document.getElementById('zs'), 'wxwwazoom', function (view) {
     WX.fillGrid(document.getElementById('g-wwa'), [
-      { title: 'Watches, warnings & advisories, ' + (region === 'ne' ? 'Northeast' : 'Nationwide') + ' (live)', draw: WX.drawWWA, region: region, refresh: 300 }
+      { title: 'Watches, warnings & advisories, ' + { local: 'Local', ne: 'Northeast', conus: 'Nationwide' }[view] + ' (live)', draw: WX.drawWWA, region: view, refresh: 300 }
     ]);
+  });
+  /* Northeast / Nationwide for the radar images, remembered in wxregion. */
+  WX.regionSwitch(document.getElementById('rs'), function (region) {
     var radar = [
       { title: 'Albany KENX (NWS)', src: 'https://radar.weather.gov/ridge/standard/KENX_0.gif', refresh: 300 },
       { title: 'Albany KENX loop (NWS)', src: 'https://radar.weather.gov/ridge/standard/KENX_loop.gif', refresh: 300 },

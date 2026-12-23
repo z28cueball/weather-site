@@ -70,9 +70,11 @@
     ctx.strokeStyle = '#000000'; ctx.lineWidth = 1; ctx.stroke();
   }
 
+  var VIEW_NAMES = { local: 'Local', ne: 'Northeast', conus: 'Nationwide' };
+
   WX.drawWWA = function (canvas, spec) {
     var view = spec.region || 'ne';
-    var m = WX.setupCanvas(canvas, view, view === 'ne' ? 1000 : 1200, 44);
+    var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
     var ctx = m.ctx;
     ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, m.w, m.h + m.top);
     return WX.getAlerts().then(function (d) {
@@ -99,16 +101,16 @@
       });
       WX.drawBoundaries(m, { counties: m.counties, countyColor: '#5a3a1a', stateColor: '#a0622d', countyWidth: 0.6, stateWidth: 1.3 });
       ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
-      outlines.forEach(function (x) { WX.pathGeometry(m, x.geom); ctx.strokeStyle = x.st.color; ctx.lineWidth = view === 'ne' ? 2.5 : 1.8; ctx.stroke(); });
+      outlines.forEach(function (x) { WX.pathGeometry(m, x.geom); ctx.strokeStyle = x.st.color; ctx.lineWidth = view === 'conus' ? 1.8 : 2.5; ctx.stroke(); });
       diamonds.forEach(function (x) {
         var sx = 0, sy = 0, n = 0;
         WX.forEachRing(x.geom, function (ring) { ring.forEach(function (c) { var p = m.px(c[0], c[1]); sx += p[0]; sy += p[1]; n++; }); });
         if (!n) return;
-        diamond(ctx, sx / n, sy / n, view === 'ne' ? 7 : 5, x.st.color);
+        diamond(ctx, sx / n, sy / n, view === 'conus' ? 5 : 7, x.st.color);
       });
       ctx.restore();
       var upd = d.updated ? new Date(d.updated) : new Date();
-      WX.title(m, 'Watches, Warnings & Advisories (' + (view === 'ne' ? 'Northeast' : 'Nationwide') + ')',
+      WX.title(m, 'Watches, Warnings & Advisories (' + VIEW_NAMES[view] + ')',
         'From api.weather.gov/alerts/active, updated ' + upd.toLocaleString() + '. Old wwa.gif style, outlines only.', '#ffffff', '#000000');
       function cnt(names) { var t = 0; names.forEach(function (k) { t += counts[k] || 0; }); return t; }
       var items = [
