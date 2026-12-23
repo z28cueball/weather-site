@@ -55,3 +55,12 @@ ul.links li { margin: 2px 0; }
 .home-cols { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
 .home-cols section { border: 1px solid #888; padding: 6px 10px; }
 .home-cols h2 { margin-top: 2px; }
+
+.outage-cols { display: grid; grid-template-columns: minmax(320px, 760px) minmax(320px, 1fr); gap: 12px; align-items: start; }
+.outage-cols .grid { grid-template-columns: 1fr; }
+td.home { font-weight: bold; }
+@media (max-width: 800px) { .outage-cols { grid-template-columns: 1fr; } }
+.outage-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin: 4px 0; }
+.outage-legend span { white-space: nowrap; }
+.outage-legend i { display: inline-block; width: 14px; height: 12px; border: 1px solid #666; margin-right: 4px; vertical-align: -1px; }
+.outage-legend i.home-key { border: 2px solid #003399; background: #fff; }

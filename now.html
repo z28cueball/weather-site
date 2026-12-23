@@ -20,6 +20,11 @@
 <div id="g-wwa"></div>
 <p class="small">Source: <a href="https://www.spc.noaa.gov/products/wwa/" target="_blank" rel="noopener">SPC watch/warning/advisory map</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a>. Data from api.weather.gov (opens in a new tab).</p>
 <p class="small">Outlines only, as on the old SPC wwa.gif: severe thunderstorm blue, tornado red, flood and flash flood green, winter yellow for advisories, white for watches, pink for warnings. Severe thunderstorm and tornado warnings also get a diamond in each warned county. Other alert types are not shown.</p>
+<h3>Power outages, New Hampshire and Vermont</h3>
+<div class="outage-cols"><div id="g-outage"></div><div id="outage-info">Loading outage data...</div></div>
+<p class="small">Sources: <a href="https://vtoutages.org/" target="_blank" rel="noopener">Vermont Outages</a>, <a href="https://outagemap.eversource.com/external/default.html" target="_blank" rel="noopener">Eversource outage map</a>, <a href="https://nhec.outagemap.coop/" target="_blank" rel="noopener">NH Electric Co-op outage map</a>. Also: <a href="https://new-hampshire.libertyutilities.com/charlestown/residential/emergencies/electrical/outage-center.html" target="_blank" rel="noopener">Liberty Utilities NH outage center</a>, <a href="https://greenmountainpower.com/outages/" target="_blank" rel="noopener">Green Mountain Power</a>, <a href="https://vermontelectric.outagemap.coop/" target="_blank" rel="noopener">Vermont Electric Co-op</a>, <a href="https://poweroutage.us/" target="_blank" rel="noopener">poweroutage.us</a> (opens in a new tab).</p>
+<p class="small">Drawn from the outage data by php/outages.php, refreshed when the page is opened (at most every 15 minutes). Sullivan NH and Windsor VT are outlined in blue.</p>
+
 <h3>Radar</h3>
 <div id="g-radar"></div>
 <p class="small">Source: <a href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar</a>, <a href="https://weather.cod.edu/satrad/nexrad/" target="_blank" rel="noopener">COD NEXRAD Albany</a> (opens in a new tab).</p>
@@ -34,6 +39,8 @@
 <script src="data/zones.js"></script>
 <script src="js/site.js"></script>
 <script src="js/maps.js"></script>
+<script src="data/outages.js"></script>
+<script src="js/outages.js"></script>
 <script>
 
 (function () {
@@ -58,5 +65,6 @@
 })();
 
 </script>
+<script>WX.showOutages(document.getElementById('g-outage'), document.getElementById('outage-info'));</script>
 </body>
 </html>

@@ -29,3 +29,83 @@ The colors were read from the image pixels: legend text and contour lines use ex
 ## How they are used here
 
 The recolored maps on the Winter page fill the areas with these colors instead of drawing contour lines: blue from 10% to under 40%, green from 40% to under 70%, red 70% and up. Areas under 10% are left uncolored. Snow and ice use the same three colors, as the old maps did.
+
+# Research: power outage data for New Hampshire and Vermont
+
+Checked Dec 23, 2026, about 5:35-5:45 PM ET. Goal: a plain static outage map or table on the Now page, fed by a PHP refresh-on-load script like php/ero.php.
+
+## Summary
+
+| Source | What was found | Used as |
+|---|---|---|
+| Vermont Outages, vtoutages.org (all VT electric utilities) | Public JSON, no login, CORS `*` | VT county numbers on the drawn map, VT towns in the table |
+| Eversource NH (Kubra Storm Center) | Public JSON that its own map loads, no login; no CORS header, so fetched server-side by PHP | NH town numbers, summed to counties |
+| NH Electric Co-op (NISC outage map) | Public JSON that its own map loads, no login, CORS `*` | NH town numbers, summed to counties |
+| Vermont Electric Co-op (NISC outage map) | Same kind of public JSON, town level | Not used separately; vtoutages.org already includes VEC |
+| Green Mountain Power | Public JSON that its own outage page loads, no login; CORS only for greenmountainpower.com | Not used separately; vtoutages.org already includes GMP |
+| Liberty Utilities NH | Outage map is on the My Account portal, which returned 403 Access Denied to curl and to headless Chrome from here | Link only |
+| poweroutage.us | State pages returned 403 to curl | Link only |
+| Unitil (Concord and Seacoast NH) | Not researched in depth | Not included; noted on the page |
+
+## Vermont Outages (vtoutages.org)
+
+The site is a single-page app. Its script `/assets/index-XDn0id96.js` calls `https://api.vtoutages.com`. The site lists 17 electric utilities, including Green Mountain Power and Vermont Electric Cooperative.
+
+- `GET https://api.vtoutages.com/outage/county?utilityType=electric` returned 200, a list of the 14 VT counties with `totalCustomers` (customers out, as a string). `access-control-allow-origin: *`.
+- `GET https://api.vtoutages.com/outage/town?utilityType=electric&expand=utility` returned 200, 256 towns with `totalCustomers` and, for towns with outages, the utilities involved. Earlier in the session Maidstone (Essex County) showed 3 customers out, VEC; later all towns were 0.
+- `GET https://api.vtoutages.com/town` returns each town's `countyId`.
+- `GET https://api.vtoutages.com/outage` (no subpath) returned 403 "Missing Authentication Token". The county and town outage lists above did not need a token.
+- The site has a login for utility staff to upload data. The public lists do not use it.
+- No terms of use were found on the site. The feed is undocumented; it is the JSON the public map itself loads.
+
+## Eversource NH
+
+`https://outagemap.eversource.com/external/default.html` is a Kubra/iFactor StormCenter. Its config points the data at `../resources/data/external/interval_generation_data`, and `sc-impl-external.js` names the files.
+
+- `.../interval_generation_data/metadata.json` returned 200 `{"directory":"2026_12_23_22_29_30"}`. The directory name changes as data is republished.
+- `.../<directory>/data.json` returned 200: totals for all of Eversource (NH, MA, CT), `date_generated`, and "Information updated approximately every 15 - 30 minutes." Response headers: `cache-control: public, max-age=600`.
+- `.../<directory>/report_hampshire.json` returned 200, 16 KB: 213 NH towns, each with `cust_a` (customers out), `cust_s` (customers served) and `percent_out`. There is no county level in this report.
+- `.../<directory>/thematic_town/thematic_areas.json` lists only towns with outages, with geometry.
+- No `access-control-allow-origin` header was returned, so the browser could not load these files directly from another site. php/outages.php fetches them on the server.
+- Small counts are hidden: `cust_a` has `"masked": true`. In report_hampshire.json a masked town has `val` 1; in thematic_town the same towns have `val` 4. Neither is the real count, so the site shows these towns as "under 5" and does not add them to the county total.
+- The Storm Center config also contains third-party keys (weather, map services). None were used.
+- Directory listing and `metadata.xml` returned 403.
+
+## NH Electric Co-op and Vermont Electric Co-op (NISC outage maps)
+
+`https://www.nhec.com/outages-safety/` links `https://nhec.outagemap.coop/`. `https://vermontelectric.coop/outages` links `https://vermontelectric.outagemap.coop/`. Both are the same NISC app. Its runtime script builds data URLs as `<baseApiUrl>/<domain>/<config>/<file>.json`, with base `https://outagemap-data.cloud.coop` for these hosts and default config `Hosted_Outage_Map`.
+
+- `https://outagemap-data.cloud.coop/nhec/Hosted_Outage_Map/summary.json` returned 200, `access-control-allow-origin: *`, `cache-control: max-age=60`. It has `totalServed`, `lastUpdate` (milliseconds) and region sets by zip code, township and district. The township set has 118 towns with `numberOut` and `numberServed`, including Cornish, Plainfield, Springfield, Newport, Unity, Charlestown and Claremont.
+- `https://outagemap-data.cloud.coop/vermontelectric/Hosted_Outage_Map/summary.json` returned 200, same headers, 75 towns.
+- Without the config folder in the path the files returned 403.
+
+## Green Mountain Power
+
+`https://www.greenmountainpower.com/outages/` returned 403 to curl at first and 200 later. The page app (`assets/js/vue.bc0175b.js`) makes what its code calls an unauthenticated ("Anonymous") GET to `https://api.greenmountainpower.com/api/v2` with the header `GMP-Source: web`.
+
+- `/outages/incidents/summary` returned 200: `customerCount`, `eventCount`, `townCount`, `updatedAt`.
+- `/outages/incidents/towns?all=true` returned 200: 255 towns with `customers_affected`, `affected_percent`, `total_customers`, including Windsor, Springfield, Hartland and Woodstock.
+- `/outages/incidents/boundaries?active=true&format=geojson&groupBy=town` returned 200 with an empty FeatureCollection (no active outages).
+- CORS allows only `https://greenmountainpower.com`.
+- Not used, because vtoutages.org already covers GMP along with the other VT utilities. It could be a fallback if vtoutages.org stops working.
+
+## Liberty Utilities NH
+
+- `https://www.libertyutilities.com/nh/outages/` and the older outages URLs returned Liberty's 404 page.
+- `https://new-hampshire.libertyutilities.com/charlestown/residential/emergencies/electrical/outages-map.html` says "Please visit our new Outage Center".
+- The Outage Center links the map through `https://myaccount.libertyenergyandwater.com/portal/#/login?LUNH`. Liberty's "How to Use Our Outage Map" page (https://libertyutilities.com/how-to-use-our-new-outage-map.html) says the map can be opened there without logging in.
+- That portal returned 403 Access Denied to both curl and headless Chrome from this machine, so no data feed was checked. Liberty is linked in a new tab and not counted.
+
+## poweroutage.us
+
+`https://poweroutage.us/area/state/new%20hampshire` and the Vermont page returned 403 to curl. poweroutage.us offers data through an API that needs an account. Linked only.
+
+## Town to county lookup
+
+The NH feeds give towns, not counties. `data/towncounties.json` maps NH and VT town names to county FIPS codes, built from the US Census Bureau 2020 county subdivision files:
+https://www2.census.gov/geo/docs/reference/codes2020/cousub/st33_nh_cousub2020.txt and st50_vt_cousub2020.txt.
+All 213 Eversource towns and all 118 NHEC towns matched, with one spelling alias (Eversource "WENTWORTHS LOCATION" is Census "Wentworth location", Coos County). Wentworth town is in Grafton County. All VT towns in the vtoutages list matched.
+
+## What the site does
+
+`php/outages.php` fetches the vtoutages county and town lists, the Eversource NH town report and the NHEC town summary, places towns in counties, and returns one small JSON file. It caches for 15 minutes in `cache/outages.json`, serves the older copy if every source fails, and returns 503 if there is no copy. `js/outages.js` draws a static NH and VT county map on a canvas and writes a county table and a table of towns with outages. If php/outages.php cannot be reached (for example opened from a local folder), the saved copy in `data/outages.js` is shown and labeled as a saved copy.
