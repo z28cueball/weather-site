@@ -64,3 +64,8 @@ td.home { font-weight: bold; }
 .outage-legend span { white-space: nowrap; }
 .outage-legend i { display: inline-block; width: 14px; height: 12px; border: 1px solid #666; margin-right: 4px; vertical-align: -1px; }
 .outage-legend i.home-key { border: 2px solid #003399; background: #fff; }
+
+details.status-details > summary { cursor: pointer; list-style-position: outside; margin-left: 18px; }
+details.status-details > summary h2 { display: inline; }
+details.status-details > summary h2::after { content: ' (click to hide)'; font-weight: normal; font-size: 13px; color: #333; }
+details.status-details:not([open]) > summary h2::after { content: ' (click to show)'; }
