@@ -145,12 +145,24 @@
 })();
 
 
-/* Collapsible status box: remembers open/closed in localStorage (wxstatusopen). */
+/* Collapsible status box. Starts expanded. If collapsed, it stays collapsed while moving between
+   pages in the same visit (sessionStorage wxstatuscollapsed). A reload or a new visit starts expanded:
+   sessionStorage survives a reload, so it is cleared when the page load is a reload. */
 (function () {
   var d = document.getElementById('status-details');
+  try { localStorage.removeItem('wxstatusopen'); } catch (e) {}
   if (!d) return;
-  try { if (localStorage.getItem('wxstatusopen') === '0') d.open = false; } catch (e) {}
+  var KEY = 'wxstatuscollapsed';
+  var reload = false;
+  try {
+    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+    reload = !!nav && nav.type === 'reload';
+  } catch (e) {}
+  try {
+    if (reload) sessionStorage.removeItem(KEY);
+    else if (sessionStorage.getItem(KEY) === '1') d.open = false;
+  } catch (e) {}
   d.addEventListener('toggle', function () {
-    try { localStorage.setItem('wxstatusopen', d.open ? '1' : '0'); } catch (e) {}
+    try { sessionStorage.setItem(KEY, d.open ? '0' : '1'); } catch (e) {}
   });
 })();
