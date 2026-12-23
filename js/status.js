@@ -15,6 +15,14 @@
   function fmt(t) { if (!t) return ''; var d = new Date(t); return d.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); }
   var status = document.getElementById('status');
 
+  /* Alert type tag. Types drawn on the Now map get that map's color as text on black; other types keep the plain tag. */
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+  function tagHTML(event) {
+    var st = WX.WWA_STYLE && WX.WWA_STYLE[event];
+    return st ? '<span class="tag tag-wwa" style="color:' + st.color + '">' + esc(event) + '</span>'
+              : '<span class="tag">' + esc(event) + '</span>';
+  }
+
   function alertAreas(p) {
     var ugc = (p.geocode && p.geocode.UGC) || [];
     var same = (p.geocode && p.geocode.SAME) || [];
@@ -78,7 +86,7 @@
       if (!list.length) html += '<div class="alert-line">None.</div>';
       list.forEach(function (f) {
         var p = f.properties;
-        html += '<div class="alert-line"><span class="tag">' + p.event + '</span>' + (p.onset ? 'from ' + fmt(p.onset) + ' ' : '') + (p.ends || p.expires ? 'until ' + fmt(p.ends || p.expires) : '') + '</div>';
+        html += '<div class="alert-line">' + tagHTML(p.event) + (p.onset ? 'from ' + fmt(p.onset) + ' ' : '') + (p.ends || p.expires ? 'until ' + fmt(p.ends || p.expires) : '') + '</div>';
       });
     });
     var localIds = {};
@@ -100,7 +108,7 @@
     });
     var nk = Object.keys(near);
     html += '<h3>Other alerts from nearby offices (GYX, BTV, BOX, ALY)</h3>';
-    html += nk.length ? '<div class="alert-line">' + nk.map(function (k) { return k + ' (' + near[k] + ')'; }).join(', ') + '</div>' : '<div class="alert-line">None.</div>';
+    html += nk.length ? '<div class="alert-line">' + nk.map(function (k) { return tagHTML(k) + '(' + near[k] + ')'; }).join(', ') + '</div>' : '<div class="alert-line">None.</div>';
     html += '<h3>SPC convective outlook over Sullivan County NH and Windsor County VT</h3><div class="alert-line">';
     var spc = [];
     [1,2,3].forEach(function (i, idx) {
