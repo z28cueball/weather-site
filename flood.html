@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flood - Windsor/Sullivan Weather</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+<h1>Windsor/Sullivan Weather</h1>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html" class="here">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+</header>
+<main>
+
+<h2>Flood</h2>
+<p class="lead">WPC Excessive Rainfall Outlook, one row per day.</p>
+<div id="rs"></div>
+<h3>Outline style (saved snapshot)</h3>
+<p class="small">WPC's outline data can't be read directly by a page on another site, so this mockup draws a snapshot saved at 9:11 PM ET Dec 22 2026. Live drawing needs a small server-side step that copies the data.</p>
+<div id="g-ero"></div>
+<h3>WPC Excessive Rainfall Outlook images (live)</h3>
+<div id="g-eroimg"></div>
+<h3>Flood alerts</h3>
+<p>Flood watches, warnings and advisories are drawn on the <a href="now.html">watches, warnings and advisories map</a>.</p>
+
+</main>
+<script src="data/states.js"></script>
+<script src="data/counties.js"></script>
+<script src="data/zones.js"></script>
+<script src="js/site.js"></script>
+<script src="data/ero.js"></script>
+<script src="js/maps.js"></script>
+<script>
+
+(function () {
+  var WX = window.WX;
+  var IMG = { 1: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', 2: 'https://www.wpc.ncep.noaa.gov/qpf/98ewbg.gif', 3: 'https://www.wpc.ncep.noaa.gov/qpf/99ewbg.gif', 4: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d4wbg.gif', 5: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d5wbg.gif' };
+  WX.regionSwitch(document.getElementById('rs'), function (region) {
+    WX.fillGrid(document.getElementById('g-ero'), [1,2,3,4,5].map(function (d) {
+      return { label: 'Day ' + d, items: [{ title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines (snapshot)', draw: WX.drawERO, day: d, region: region }] };
+    }));
+  });
+  WX.fillGrid(document.getElementById('g-eroimg'), [1,2,3,4,5].map(function (d) {
+    return { label: 'Day ' + d, items: [{ title: 'WPC Day ' + d + ' Excessive Rainfall Outlook (WPC image)', src: IMG[d], refresh: 900 }] };
+  }));
+})();
+
+</script>
+</body>
+</html>

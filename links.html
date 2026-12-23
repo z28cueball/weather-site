@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Links - Windsor/Sullivan Weather</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+<h1>Windsor/Sullivan Weather</h1>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html" class="here">Links</a></nav>
+</header>
+<main>
+
+<h2>Links</h2>
+<p class="lead">Rob's current Weather bookmarks, with what each one did when checked on Dec 22 2026.</p>
+<div id="links"></div>
+
+</main>
+<script src="js/site.js"></script>
+<script>
+
+(function () {
+  var L = [
+    ['Radar', [
+      ['NWS radar, saved view centered on Albany KENX', 'https://radar.weather.gov/?settings=v1_eyJhZ2VuZGEiOnsiaWQiOiJsb2NhbCIsImNlbnRlciI6Wy03My4xNCw0My4yMzRdLCJ6b29tIjo4LCJmaWx0ZXIiOiJXU1ItODhEIiwibGF5ZXIiOiJicmVmX3JhdyIsInN0YXRpb24iOiJLRU5YIiwidHJhbnNwYXJlbnQiOnRydWUsImFsZXJ0c092ZXJsYXkiOnRydWUsInN0YXRpb25JY29uc092ZXJsYXkiOnRydWV9LCJhbmltYXRpbmciOmZhbHNlLCJiYXNlIjoic3RhbmRhcmQiLCJjb3VudHkiOmZhbHNlLCJjd2EiOmZhbHNlLCJzdGF0ZSI6ZmFsc2UsIm1lbnUiOnRydWUsInNob3J0RnVzZWRPbmx5Ijp0cnVlLCJvcGFjaXR5Ijp7ImFsZXJ0cyI6MC44LCJsb2NhbCI6MC42LCJsb2NhbFN0YXRpb25zIjowLjgsIm5hdGlvbmFsIjowLjZ9fQ%3D%3D#/', 'Works. Interactive; keep as link.'],
+      ['COD NEXRAD Albany ENX', 'http://weather.cod.edu/satrad/nexrad/index.php?type=ENX-N0Q-0-6', 'Works. Now shows super-resolution base reflectivity (N0B). Image used on Now page.'],
+      ['NWS radar home', 'https://radar.weather.gov/', 'Works. Keep as link.'],
+      ['COD satellite and radar', 'http://weather.cod.edu/satrad/', 'Works. Keep as link.']
+    ]],
+    ['Forecasts', [
+      ['GYX Area Forecast Discussion (text)', 'http://forecast.weather.gov/product.php?site=NWS&issuedby=GYX&product=AFD&format=txt&version=1&glossary=0', 'Works. Shown on Forecast Text page.'],
+      ['Sullivan County zone forecast NHZ007', 'http://forecast.weather.gov/MapClick.php?zoneid=NHZ007&TextType=1', 'Works. Shown on Forecast Text page.'],
+      ['Point forecast, 4 Miles SSW Claremont NH', 'https://forecast.weather.gov/MapClick.php?lon=-72.37645983695984&lat=43.325474786684055', 'Works. Keep as link.'],
+      ['Point forecast, Sachem Village NH', 'https://forecast.weather.gov/MapClick.php?lon=-72.27310895919798&lat=43.675283187151905', 'Works. Keep as link.']
+    ]],
+    ['Winter', [
+      ['GYX winter weather forecasts', 'https://www.weather.gov/gyx/winter', 'Works. Office snow maps used on Winter page.'],
+      ['WPC winter weather page (old address)', 'http://www.wpc.ncep.noaa.gov/wwd/winter_wx.shtml', 'Redirects to https://www.wpc.ncep.noaa.gov/wwd/winter_wx.php.'],
+      ['WPC Winter Storm Severity Index, GYX', 'https://www.wpc.ncep.noaa.gov/wwd/wssi/wssi.php?id=GYX', 'Works. Interactive map centered on GYX.'],
+      ['WPC experimental Winter Storm Outlook', 'https://www.wpc.ncep.noaa.gov/wwd/wso/', 'Works.']
+    ]],
+    ['Severe', [
+      ['GYX emergency manager briefing page', 'http://www.weather.gov/gyx//EMhome', 'Works. Keep as link.'],
+      ['GYX Hazardous Weather Outlook', 'http://forecast.weather.gov/product.php?site=NWS&issuedby=GYX&product=HWO', 'Page loads but says "None issued by this office recently."'],
+      ['GYX experimental enhanced HWO', 'https://www.weather.gov/gyx/ehwo', 'Sends you on to the Graphical HWO; GYX data updated 8:47 PM ET Dec 22.'],
+      ['SPC products', 'http://www.spc.noaa.gov/products/', 'Works.'],
+      ['SPC wwa.gif', 'http://www.spc.noaa.gov/products/wwa/wwa.gif', 'Still updates, but shows almost no alerts now.'],
+      ['National Hurricane Center', 'https://www.nhc.noaa.gov/', 'Works.']
+    ]],
+    ['Maps/models', [
+      ['SPC HRRR browser', 'http://www.spc.noaa.gov/exper/hrrr/', 'Works. Link on Models page.'],
+      ['iWeatherNet future radar', 'http://www.iweathernet.com/interactive-radar', 'Works. Embeds a Windy map.'],
+      ['Blitzortung lightning map (LightningMaps)', 'https://images.lightningmaps.org/blitzortung/america/index.php?map=usa', 'Works. Static image used on Now page.'],
+      ['Windfinder', 'https://www.windfinder.com/', 'Works. Keep as link.'],
+      ['InstantWeatherMaps GFS surface', 'http://www.instantweathermaps.com/GFS-php/conussfc.php', 'Did not respond.'],
+      ['Pivotal Weather models', 'https://www.pivotalweather.com/model.php', 'Answered with a human-verification (CAPTCHA) page to my check, so content not confirmed.'],
+      ['Tropical Tidbits storm info', 'https://www.tropicaltidbits.com/storminfo/', 'Works.'],
+      ['iNWS report', 'https://inws.ncep.noaa.gov/report/', 'Decommissioned Oct 22 2026.']
+    ]]
+  ];
+  var el = document.getElementById('links');
+  L.forEach(function (g) {
+    var h = document.createElement('h3'); h.textContent = g[0]; el.appendChild(h);
+    var t = document.createElement('table'); t.className = 'plain';
+    t.innerHTML = '<tr><th>Bookmark</th><th>Checked Dec 22 2026</th></tr>';
+    g[1].forEach(function (r) {
+      var tr = document.createElement('tr');
+      var a = document.createElement('a'); a.href = r[1]; a.target = '_blank'; a.rel = 'noopener'; a.textContent = r[0];
+      var td1 = document.createElement('td'); td1.appendChild(a);
+      var td2 = document.createElement('td'); td2.textContent = r[2];
+      tr.appendChild(td1); tr.appendChild(td2); t.appendChild(tr);
+    });
+    el.appendChild(t);
+  });
+})();
+
+</script>
+</body>
+</html>

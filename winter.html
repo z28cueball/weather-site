@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winter - Windsor/Sullivan Weather</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+<h1>Windsor/Sullivan Weather</h1>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html" class="here">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+</header>
+<main>
+
+<h2>Winter</h2>
+<div id="rs"></div>
+<h3>Day 1-3 chance of 4", 8", 12" snow and 0.25" ice: recolored low / moderate / high (snapshots)</h3>
+<p class="small">Snapshots made from WPC's raw probability data (01Z Dec 23 2026 run). Live recoloring needs a scheduled job on the server, because WPC only lets weather.gov pages read these files from a browser. Bands shown are a proposal: low 5-39%, moderate 40-69%, high 70%+.</p>
+<div id="g-bands"></div>
+<h3>Same grid as WPC draws it now (live WPC images, single-shade colors)</h3>
+<div id="g-ppp"></div>
+<h3>Office storm total snow and ice maps (live; updated during winter events)</h3>
+<div id="g-office"></div>
+<h3>WPC Winter Storm Severity Index and experimental Winter Storm Outlook (live WPC images)</h3>
+<div id="g-wssi"></div>
+
+</main>
+<script src="data/states.js"></script>
+<script src="data/counties.js"></script>
+<script src="data/zones.js"></script>
+<script src="js/site.js"></script>
+<script>
+
+(function () {
+  var WX = window.WX;
+  var P = [['pw24ige4p00','4p00','prob_sn','4" snow or more'], ['pw24ige8p00','8p00','prob_sn','8" snow or more'], ['pw24ige12p0','12p0','prob_sn','12" snow or more'], ['pz24ige0p25','0p25','prob_ice','0.25" ice or more']];
+  WX.regionSwitch(document.getElementById('rs'), function (region) {
+    var rows = [1,2,3].map(function (d) {
+      return { label: 'Day ' + d, items: P.map(function (p) {
+        return { title: 'Day ' + d + ': ' + p[3], src: 'img/ppp_' + region + '_d' + d + '_' + p[0] + '.png', nobust: true };
+      }) };
+    });
+    WX.fillGrid(document.getElementById('g-bands'), rows);
+    var rows2 = [1,2,3].map(function (d) {
+      return { label: 'Day ' + d, items: P.map(function (p) {
+        var ppp = { day: d, product: p[1], ptype: p[2] };
+        if (region === 'ne') ppp.office = 'GYX';
+        return { title: 'Day ' + d + ': ' + p[3] + ' (WPC' + (region === 'ne' ? ', GYX area' : '') + ')', ppp: ppp };
+      }) };
+    });
+    WX.fillGrid(document.getElementById('g-ppp'), rows2);
+  });
+  WX.fillGrid(document.getElementById('g-office'), [
+    { title: 'GYX storm total snow', src: 'https://www.weather.gov/images/gyx/winter/StormTotalSnow.jpg' },
+    { title: 'GYX storm total ice', src: 'https://www.weather.gov/images/gyx/winter/StormTotalIce.jpg' },
+    { title: 'BTV storm total snow', src: 'https://www.weather.gov/images/btv/winter/StormTotalSnow.jpg' },
+    { title: 'BTV storm total ice', src: 'https://www.weather.gov/images/btv/winter/StormTotalIce.jpg' }
+  ]);
+  WX.fillGrid(document.getElementById('g-wssi'), [
+    { title: 'WSSI maximum overall impact (CONUS)', src: 'https://www.wpc.ncep.noaa.gov/wwd/wssi/images/web_CONUS_WSSI_Maximum_Overall.png' },
+    { title: 'WSO Day 1 snow (experimental)', src: 'https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_sn_d1.png' },
+    { title: 'WSO Day 1 ice (experimental)', src: 'https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_ice_d1.png' }
+  ]);
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tropical - Windsor/Sullivan Weather</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+<h1>Windsor/Sullivan Weather</h1>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html" class="here">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+</header>
+<main>
+
+<h2>Tropical (Atlantic)</h2>
+<p class="lead">Current systems and areas watched for development. Routine outlooks run June 1 to November 30; off-season the graphics stay at the last issue unless a special outlook is issued.</p>
+<div id="g-trop"></div>
+<ul class="links">
+<li><a href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener">National Hurricane Center</a></li>
+<li><a href="https://www.tropicaltidbits.com/storminfo/" target="_blank" rel="noopener">Tropical Tidbits storm info</a></li>
+</ul>
+
+</main>
+<script src="js/site.js"></script>
+<script>
+
+(function () {
+  WX.fillGrid(document.getElementById('g-trop'), [
+    { title: 'NHC 2-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_2d0.png' },
+    { title: 'NHC 7-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_7d0.png' }
+  ]);
+})();
+
+</script>
+</body>
+</html>

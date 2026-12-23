@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Severe - Windsor/Sullivan Weather</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+<h1>Windsor/Sullivan Weather</h1>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html" class="here">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+</header>
+<main>
+
+<h2>Severe</h2>
+<p class="lead">SPC convective outlooks, one row per day, drawn as colored outlines (live data).</p>
+<div id="rs"></div>
+<div id="g-spc"></div>
+<h3>SPC outlooks as SPC draws them (live images, filled colors)</h3>
+<div id="g-spcimg"></div>
+<h3>SPC storm reports today</h3>
+<div id="g-reports"></div>
+
+</main>
+<script src="data/states.js"></script>
+<script src="data/counties.js"></script>
+<script src="data/zones.js"></script>
+<script src="js/site.js"></script>
+<script src="js/maps.js"></script>
+<script>
+
+(function () {
+  var WX = window.WX;
+  WX.regionSwitch(document.getElementById('rs'), function (region) {
+    WX.fillGrid(document.getElementById('g-spc'), [1,2,3].map(function (d) {
+      return { label: 'Day ' + d, items: [{ title: 'SPC Day ' + d + ' categorical outlook, outlines', draw: WX.drawSPC, day: d, region: region }] };
+    }));
+  });
+  WX.fillGrid(document.getElementById('g-spcimg'), [1,2,3].map(function (d) {
+    return { label: 'Day ' + d, items: [{ title: 'SPC Day ' + d + ' outlook (SPC image)', src: 'https://www.spc.noaa.gov/products/outlook/day' + d + 'otlk.png', refresh: 900 }] };
+  }));
+  WX.fillGrid(document.getElementById('g-reports'), [{ title: 'SPC storm reports, today', src: 'https://www.spc.noaa.gov/climo/reports/today.gif', refresh: 900 }]);
+})();
+
+</script>
+</body>
+</html>

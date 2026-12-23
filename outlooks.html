@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outlooks - Windsor/Sullivan Weather</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top">
+<h1>Windsor/Sullivan Weather</h1>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html" class="here">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+</header>
+<main>
+
+<h2>Outlooks</h2>
+
+<h3>NWS Graphical Hazardous Weather Outlook, one row per day (live)</h3>
+<div id="os" class="region-switch"></div>
+<p class="small" id="ghwo-info"></p>
+<div id="g-ghwo">Loading...</div>
+<p class="small">NWS Graphical Hazardous Weather Outlook: <a href="https://www.weather.gov/ghwo?wfo=gyx" target="_blank" rel="noopener">GYX</a>, <a href="https://www.weather.gov/ghwo?wfo=btv" target="_blank" rel="noopener">BTV</a> (opens in a new tab).</p>
+
+<h3>WPC Day 3-7 Hazards Outlook (live WPC image)</h3>
+<div id="g-haz37"></div>
+<p class="small"><a href="https://www.wpc.ncep.noaa.gov/threats/threats.php" target="_blank" rel="noopener">WPC Day 3-7 Hazards Outlook page</a> (opens in a new tab).</p>
+
+</main>
+<script src="js/site.js"></script>
+<script>
+
+(function () {
+  var WX = window.WX;
+  var OFFICES = [['gyx', 'GYX (Gray ME)'], ['btv', 'BTV (Burlington VT)']];
+  var INLAND = ['Severe Thunderstorm', 'Tornado', 'Lightning', 'Excessive Rainfall', 'Wind', 'Fog', 'Extreme Cold', 'Winter Storm'];
+  var cache = {};
+  var info = document.getElementById('ghwo-info');
+  var grid = document.getElementById('g-ghwo');
+
+  function periodNum(k) { return parseInt(k.replace('period', ''), 10); }
+  function shortDate(s) {
+    var m = /^\w+,\s+(\w+)\s+(\d+)/.exec(s || '');
+    return m ? m[1].slice(0, 3) + ' ' + m[2] : '';
+  }
+
+  function build(office, data) {
+    var hazards = (data.hazards || []).filter(function (h) {
+      return INLAND.some(function (n) { return (h.name || '').indexOf(n) === 0; });
+    });
+    hazards.sort(function (a, b) {
+      function idx(h) { for (var i = 0; i < INLAND.length; i++) if ((h.name || '').indexOf(INLAND[i]) === 0) return i; return 99; }
+      return idx(a) - idx(b);
+    });
+    var days = {};
+    hazards.forEach(function (h) {
+      var ps = h.periods || {};
+      Object.keys(ps).forEach(function (k) { var n = periodNum(k); if (n > 0 && !days[n]) days[n] = ps[k].date; });
+    });
+    var nums = Object.keys(days).map(Number).sort(function (a, b) { return a - b; });
+    var rows = nums.map(function (n) {
+      var items = [];
+      hazards.forEach(function (h) {
+        var p = (h.periods || {})['period' + n];
+        if (!p || !p.imagePath) return;
+        if (!days[n] && p.date) days[n] = p.date;
+        items.push({ title: h.name.replace(/\s*Risk$/, '') + ', Day ' + n + ' (' + office.toUpperCase() + ')', src: 'https://www.weather.gov' + p.imagePath, refresh: 1800 });
+      });
+      var d = shortDate(days[n]);
+      return { label: 'Day ' + n + (d ? ' ' + d : ''), items: items };
+    }).filter(function (r) { return r.items.length; });
+    WX.fillGrid(grid, rows);
+    var t = data.generation_time ? new Date(data.generation_time) : null;
+    info.textContent = office.toUpperCase() + ': ' + hazards.length + ' hazards, ' + rows.length + ' days' +
+      (t && !isNaN(t) ? ', updated ' + t.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '') + '.';
+  }
+
+  function show(office) {
+    if (cache[office]) { build(office, cache[office]); return; }
+    grid.textContent = 'Loading ' + office.toUpperCase() + '...';
+    info.textContent = '';
+    WX.fetchJSON('https://www.weather.gov/source/' + office + '/ghwo/chicklet.json').then(function (d) {
+      cache[office] = d;
+      build(office, d);
+    }).catch(function (e) {
+      grid.textContent = 'Could not load the ' + office.toUpperCase() + ' Graphical Hazardous Weather Outlook (' + e.message + ').';
+    });
+  }
+
+  var cur = 'gyx';
+  try { var saved = localStorage.getItem('wxghwo'); if (saved === 'gyx' || saved === 'btv') cur = saved; } catch (e) {}
+  var sw = document.getElementById('os');
+  OFFICES.forEach(function (p) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = p[1];
+    b.dataset.office = p[0];
+    if (p[0] === cur) b.className = 'on';
+    b.addEventListener('click', function () {
+      cur = p[0];
+      try { localStorage.setItem('wxghwo', cur); } catch (e) {}
+      Array.prototype.forEach.call(sw.querySelectorAll('button'), function (x) { x.className = x.dataset.office === cur ? 'on' : ''; });
+      show(cur);
+    });
+    sw.appendChild(b);
+  });
+  show(cur);
+
+  WX.fillGrid(document.getElementById('g-haz37'), [
+    { title: 'WPC Day 3-7 Hazards Outlook', src: 'https://www.wpc.ncep.noaa.gov/threats/final/hazards_d3_7_contours.png', refresh: 3600 }
+  ]);
+})();
+
+</script>
+</body>
+</html>
