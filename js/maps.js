@@ -30,29 +30,30 @@
     return out;
   }
 
-  /* Old wwa.gif style colors, as Rob described them. Other alert types use extra colors (a choice for Rob). */
+  /* Old SPC wwa.gif style, as Rob remembers it: outlines only, no filled color, on black.
+     Severe thunderstorm blue, tornado red, flood green, winter yellow (advisory), white (watch), pink (warning).
+     Severe thunderstorm and tornado warnings also get a diamond in each warned county/zone. */
   var STYLE = {
-    'Winter Weather Advisory':        { fill: '#ffff00' },
-    'Winter Storm Watch':             { fill: '#ffffff' },
-    'Blizzard Watch':                 { fill: '#ffffff' },
-    'Lake Effect Snow Watch':         { fill: '#ffffff' },
-    'Winter Storm Warning':           { fill: '#ff99cc' },
-    'Blizzard Warning':               { fill: '#ff99cc' },
-    'Ice Storm Warning':              { fill: '#ff99cc' },
-    'Lake Effect Snow Warning':       { fill: '#ff99cc' },
-    'Severe Thunderstorm Watch':      { outline: '#3333ff', lw: 2.5 },
-    'Tornado Watch':                  { outline: '#ff0000', lw: 2.5 },
-    'Severe Thunderstorm Warning':    { symbol: 'S', color: '#ffff00' },
-    'Tornado Warning':                { symbol: 'T', color: '#ff3333' },
-    'Flood Watch':                    { fill: '#2e8b57' },
-    'Flood Warning':                  { fill: '#00ff00' },
-    'Flash Flood Warning':            { fill: '#8b0000' },
-    'Flood Advisory':                 { fill: '#00ff7f' },
-    'Wind Advisory':                  { fill: '#d2b48c' },
-    'High Wind Watch':                { outline: '#b8860b', lw: 2 },
-    'High Wind Warning':              { fill: '#daa520' }
+    'Severe Thunderstorm Watch':   { color: '#3333ff', group: 'svrw' },
+    'Severe Thunderstorm Warning': { color: '#3333ff', group: 'svrw', diamond: true },
+    'Tornado Watch':               { color: '#ff0000', group: 'tor' },
+    'Tornado Warning':             { color: '#ff0000', group: 'tor', diamond: true },
+    'Flood Watch':                 { color: '#00ff00', group: 'flood' },
+    'Flood Warning':               { color: '#00ff00', group: 'flood' },
+    'Flash Flood Watch':           { color: '#00ff00', group: 'flood' },
+    'Flash Flood Warning':         { color: '#00ff00', group: 'flood' },
+    'Flood Advisory':              { color: '#00ff00', group: 'flood' },
+    'Flash Flood Advisory':        { color: '#00ff00', group: 'flood' },
+    'Winter Weather Advisory':     { color: '#ffff00', group: 'winadv' },
+    'Winter Storm Watch':          { color: '#ffffff', group: 'winwatch' },
+    'Blizzard Watch':              { color: '#ffffff', group: 'winwatch' },
+    'Lake Effect Snow Watch':      { color: '#ffffff', group: 'winwatch' },
+    'Winter Storm Warning':        { color: '#ff99cc', group: 'winwarn' },
+    'Blizzard Warning':            { color: '#ff99cc', group: 'winwarn' },
+    'Ice Storm Warning':           { color: '#ff99cc', group: 'winwarn' },
+    'Lake Effect Snow Warning':    { color: '#ff99cc', group: 'winwarn' },
+    'Snow Squall Warning':         { color: '#ff99cc', group: 'winwarn' }
   };
-  var ORDER = ['fill', 'outline', 'symbol'];
   WX.WWA_STYLE = STYLE;
 
   var alertsPromise = null;
@@ -61,6 +62,14 @@
     return alertsPromise;
   };
 
+  function diamond(ctx, x, y, r, color) {
+    ctx.beginPath();
+    ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y);
+    ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = '#000000'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
   WX.drawWWA = function (canvas, spec) {
     var view = spec.region || 'ne';
     var m = WX.setupCanvas(canvas, view, view === 'ne' ? 1000 : 1200, 44);
@@ -68,7 +77,7 @@
     ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, m.w, m.h + m.top);
     return WX.getAlerts().then(function (d) {
       var feats = d.features || [];
-      var drawn = { fill: [], outline: [], symbol: [] };
+      var outlines = [], diamonds = [];
       var counts = {};
       feats.forEach(function (f) {
         var p = f.properties, st = STYLE[p.event];
@@ -76,41 +85,41 @@
         counts[p.event] = (counts[p.event] || 0) + 1;
         var gs = geomsForAlert(p);
         if (f.geometry && !gs.length) gs = [{ geom: f.geometry, county: true }];
-        gs.forEach(function (g) { drawn[st.fill ? 'fill' : st.outline ? 'outline' : 'symbol'].push({ g: g, st: st, geom: f.geometry }); });
+        /* warnings drawn as storm polygons: outline the polygon, diamonds in the listed counties/zones */
+        if (f.geometry && st.diamond) {
+          outlines.push({ geom: f.geometry, st: st });
+          gs.forEach(function (g) { diamonds.push({ geom: g.geom, st: st }); });
+          if (!gs.length) diamonds.push({ geom: f.geometry, st: st });
+        } else {
+          gs.forEach(function (g) {
+            outlines.push({ geom: g.geom, st: st });
+            if (st.diamond) diamonds.push({ geom: g.geom, st: st });
+          });
+        }
       });
-      ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
-      // fills: warnings first? draw advisories, then watches, then warnings so stronger alerts sit on top
-      var rank = function (x) { return x.st.fill === '#ffff00' ? 0 : x.st.fill === '#ffffff' ? 1 : x.st.fill === '#ff99cc' ? 2 : 0; };
-      drawn.fill.sort(function (a, b) { return rank(a) - rank(b); });
-      drawn.fill.forEach(function (x) { WX.pathGeometry(m, x.g.geom); ctx.fillStyle = x.st.fill; ctx.fill('evenodd'); });
-      ctx.restore();
       WX.drawBoundaries(m, { counties: m.counties, countyColor: '#5a3a1a', stateColor: '#a0622d', countyWidth: 0.6, stateWidth: 1.3 });
       ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
-      drawn.outline.forEach(function (x) { WX.pathGeometry(m, x.g.geom); ctx.strokeStyle = x.st.outline; ctx.lineWidth = x.st.lw; ctx.stroke(); });
-      drawn.symbol.forEach(function (x) {
-        var geom = x.geom || x.g.geom;
+      outlines.forEach(function (x) { WX.pathGeometry(m, x.geom); ctx.strokeStyle = x.st.color; ctx.lineWidth = view === 'ne' ? 2.5 : 1.8; ctx.stroke(); });
+      diamonds.forEach(function (x) {
         var sx = 0, sy = 0, n = 0;
-        WX.forEachRing(geom, function (ring) { ring.forEach(function (c) { var p = m.px(c[0], c[1]); sx += p[0]; sy += p[1]; n++; }); });
+        WX.forEachRing(x.geom, function (ring) { ring.forEach(function (c) { var p = m.px(c[0], c[1]); sx += p[0]; sy += p[1]; n++; }); });
         if (!n) return;
-        WX.pathGeometry(m, x.g.geom); ctx.strokeStyle = x.st.color; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.fillStyle = x.st.color; ctx.font = 'bold ' + (view === 'ne' ? 16 : 12) + 'px sans-serif';
-        ctx.fillText(x.st.symbol, sx / n - 4, sy / n + 4);
+        diamond(ctx, sx / n, sy / n, view === 'ne' ? 7 : 5, x.st.color);
       });
       ctx.restore();
       var upd = d.updated ? new Date(d.updated) : new Date();
       WX.title(m, 'Watches, Warnings & Advisories (' + (view === 'ne' ? 'Northeast' : 'Nationwide') + ')',
-        'From api.weather.gov/alerts/active, updated ' + upd.toLocaleString() + '. Old wwa.gif colors.', '#ffffff', '#000000');
+        'From api.weather.gov/alerts/active, updated ' + upd.toLocaleString() + '. Old wwa.gif style, outlines only.', '#ffffff', '#000000');
+      function cnt(names) { var t = 0; names.forEach(function (k) { t += counts[k] || 0; }); return t; }
       var items = [
-        { color: '#ffff00', label: 'Winter Wx Advisory (' + (counts['Winter Weather Advisory'] || 0) + ')' },
-        { color: '#ffffff', label: 'Winter Storm Watch (' + ((counts['Winter Storm Watch'] || 0) + (counts['Blizzard Watch'] || 0)) + ')' },
-        { color: '#ff99cc', label: 'Winter Storm/Blizzard/Ice Warning (' + ((counts['Winter Storm Warning'] || 0) + (counts['Blizzard Warning'] || 0) + (counts['Ice Storm Warning'] || 0)) + ')' },
-        { color: '#3333ff', label: 'Severe Tstm Watch (' + (counts['Severe Thunderstorm Watch'] || 0) + ')', line: true },
-        { color: '#ff0000', label: 'Tornado Watch (' + (counts['Tornado Watch'] || 0) + ')', line: true },
-        { color: '#ffff00', label: 'Severe Tstm Warning (' + (counts['Severe Thunderstorm Warning'] || 0) + ')', symbol: 'S' },
-        { color: '#ff3333', label: 'Tornado Warning (' + (counts['Tornado Warning'] || 0) + ')', symbol: 'T' },
-        { color: '#2e8b57', label: 'Flood Watch (' + (counts['Flood Watch'] || 0) + ')' },
-        { color: '#00ff00', label: 'Flood Warning (' + (counts['Flood Warning'] || 0) + ')' },
-        { color: '#d2b48c', label: 'Wind Advisory (' + (counts['Wind Advisory'] || 0) + ')' }
+        { color: '#3333ff', label: 'Severe Tstm Watch/Warning (' + cnt(['Severe Thunderstorm Watch', 'Severe Thunderstorm Warning']) + ')', line: true },
+        { color: '#ff0000', label: 'Tornado Watch/Warning (' + cnt(['Tornado Watch', 'Tornado Warning']) + ')', line: true },
+        { color: '#3333ff', label: 'Severe Tstm Warning, diamond in warned county (' + cnt(['Severe Thunderstorm Warning']) + ')', symbol: '\u25c6', textColor: '#ffffff' },
+        { color: '#ff0000', label: 'Tornado Warning, diamond in warned county (' + cnt(['Tornado Warning']) + ')', symbol: '\u25c6', textColor: '#ffffff' },
+        { color: '#00ff00', label: 'Flood/Flash Flood Watch/Warning/Advisory (' + cnt(['Flood Watch', 'Flood Warning', 'Flash Flood Watch', 'Flash Flood Warning', 'Flood Advisory', 'Flash Flood Advisory']) + ')', line: true },
+        { color: '#ffff00', label: 'Winter Weather Advisory (' + cnt(['Winter Weather Advisory']) + ')', line: true },
+        { color: '#ffffff', label: 'Winter Storm/Blizzard Watch (' + cnt(['Winter Storm Watch', 'Blizzard Watch', 'Lake Effect Snow Watch']) + ')', line: true },
+        { color: '#ff99cc', label: 'Winter Storm/Blizzard/Ice Storm Warning (' + cnt(['Winter Storm Warning', 'Blizzard Warning', 'Ice Storm Warning', 'Lake Effect Snow Warning', 'Snow Squall Warning']) + ')', line: true }
       ];
       WX.legend(m, items, 10, 10);
     });
@@ -132,8 +141,8 @@
     var view = spec.region || 'ne';
     var m = WX.setupCanvas(canvas, view, view === 'ne' ? 1000 : 1200, 44);
     var ctx = m.ctx;
-    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, m.w, m.h + m.top);
-    WX.drawBoundaries(m, { counties: m.counties, countyColor: '#4a3018', stateColor: '#a0622d', countyWidth: 0.6, stateWidth: 1.3 });
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, m.w, m.h + m.top);
+    WX.drawBoundaries(m, { counties: m.counties, countyColor: '#b0b0b0', stateColor: '#404040', countyWidth: 0.6, stateWidth: 1.3 });
     ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
     var seen = {};
     (fc.features || []).forEach(function (f) {
@@ -144,9 +153,9 @@
       ctx.strokeStyle = c.color; ctx.lineWidth = view === 'ne' ? 3 : 2.2; ctx.stroke();
     });
     ctx.restore();
-    WX.title(m, label + ' (' + (view === 'ne' ? 'Northeast' : 'Nationwide') + ')', sub, '#ffffff', '#000000');
-    var items = Object.keys(seen).map(function (k) { return { color: seen[k], label: k, line: true }; });
-    if (!items.length) { ctx.fillStyle = '#ffffff'; ctx.font = '16px sans-serif'; ctx.fillText(missingText || 'No risk areas in this outlook.', 10, m.top + 26); }
+    WX.title(m, label + ' (' + (view === 'ne' ? 'Northeast' : 'Nationwide') + ')', sub, '#000000', '#ffffff');
+    var items = Object.keys(seen).map(function (k) { return { color: seen[k], label: k, line: true, textColor: '#000000' }; });
+    if (!items.length) { ctx.fillStyle = '#000000'; ctx.font = '16px sans-serif'; ctx.fillText(missingText || 'No risk areas in this outlook.', 10, m.top + 26); }
     else WX.legend(m, items, 10, 10);
   }
 
@@ -162,13 +171,79 @@
     });
   };
 
+  /* WPC ERO outline data: live through php/ero.php (cached server-side copy of WPC's GeoJSON);
+     if PHP is not available (for example opened from a local folder), use the saved snapshot in data/ero.js. */
+  var eroLive = {};
+  function getERO(day) {
+    if (!eroLive[day]) {
+      eroLive[day] = fetch('php/ero.php?day=' + day, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (fc) {
+        if (!fc || !fc.features) throw new Error('bad data');
+        return { fc: fc, live: true };
+      }).catch(function () {
+        var fc = window.WX_ERO && window.WX_ERO['day' + day];
+        if (!fc) throw new Error('No flood outlook data.');
+        return { fc: fc, live: false };
+      });
+    }
+    return eroLive[day];
+  }
+  WX.getERO = getERO;
+
   WX.drawERO = function (canvas, spec) {
-    var fc = window.WX_ERO && window.WX_ERO['day' + spec.day];
-    if (!fc) throw new Error('No saved flood outlook data.');
-    var f0 = fc.features && fc.features[0];
-    var sub = 'Snapshot saved ' + (window.WX_ERO.saved || '') + (f0 ? '. Issued ' + f0.properties.ISSUE_TIME + ', valid ' + f0.properties.VALID_TIME : '');
-    drawOutlines(canvas, spec, fc, function (p) {
-      var k = eroKey(p.OUTLOOK); return k ? { color: ERO_COLORS[k], label: p.OUTLOOK } : null;
-    }, 'WPC Day ' + spec.day + ' Excessive Rainfall Outlook, outlines', sub, 'No excessive rainfall areas in this outlook.');
+    return getERO(spec.day).then(function (res) {
+      var fc = res.fc;
+      var f0 = fc.features && fc.features[0];
+      var sub = (res.live ? 'Live' : 'Snapshot saved ' + ((window.WX_ERO && window.WX_ERO.saved) || '')) +
+        (f0 && f0.properties.ISSUE_TIME ? '. Issued ' + f0.properties.ISSUE_TIME + ', valid ' + f0.properties.VALID_TIME : '');
+      drawOutlines(canvas, spec, fc, function (p) {
+        var k = eroKey(p.OUTLOOK); return k ? { color: ERO_COLORS[k], label: p.OUTLOOK } : null;
+      }, 'WPC Day ' + spec.day + ' Excessive Rainfall Outlook, outlines', sub, 'No excessive rainfall areas in this outlook.');
+    });
+  };
+
+  /* ---------- polygon overlap (any overlap counts) ---------- */
+  function pointInRing(x, y, ring) {
+    var inside = false;
+    for (var i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      var xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function polysOf(geom) {
+    if (!geom) return [];
+    if (geom.type === 'Polygon') return [geom.coordinates];
+    if (geom.type === 'MultiPolygon') return geom.coordinates;
+    if (geom.type === 'GeometryCollection') return geom.geometries.reduce(function (a, g) { return a.concat(polysOf(g)); }, []);
+    return [];
+  }
+  function segHit(a, b, c, d) {
+    function cr(p, q, r) { return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); }
+    var d1 = cr(c, d, a), d2 = cr(c, d, b), d3 = cr(a, b, c), d4 = cr(a, b, d);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  }
+  function inPoly(pt, poly) {
+    if (!pointInRing(pt[0], pt[1], poly[0])) return false;
+    for (var h = 1; h < poly.length; h++) if (pointInRing(pt[0], pt[1], poly[h])) return false;
+    return true;
+  }
+  WX.geometriesOverlap = function (g1, g2) {
+    var p1 = polysOf(g1), p2 = polysOf(g2);
+    for (var i = 0; i < p1.length; i++) {
+      for (var j = 0; j < p2.length; j++) {
+        var a = p1[i], b = p2[j];
+        if (a[0].some(function (pt) { return inPoly(pt, b); })) return true;
+        if (b[0].some(function (pt) { return inPoly(pt, a); })) return true;
+        for (var ra = 0; ra < a.length; ra++) for (var rb = 0; rb < b.length; rb++) {
+          var r1 = a[ra], r2 = b[rb];
+          for (var x = 0; x < r1.length - 1; x++) for (var y = 0; y < r2.length - 1; y++)
+            if (segHit(r1[x], r1[x + 1], r2[y], r2[y + 1])) return true;
+        }
+      }
+    }
+    return false;
   };
 })();

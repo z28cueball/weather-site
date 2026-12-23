@@ -16,11 +16,13 @@
 <h2>Flood</h2>
 <p class="lead">WPC Excessive Rainfall Outlook, one row per day.</p>
 <div id="rs"></div>
-<h3>Outline style (saved snapshot)</h3>
-<p class="small">WPC's outline data can't be read directly by a page on another site, so this mockup draws a snapshot saved at 9:11 PM ET Dec 22 2026. Live drawing needs a small server-side step that copies the data.</p>
+<h3>Outline style</h3>
+<p class="small">Drawn from WPC's outlook data by php/ero.php, refreshed when the page is opened. Without PHP (for example opened from a local folder), a snapshot saved at 9:11 PM ET Dec 22 2026 is drawn instead.</p>
 <div id="g-ero"></div>
+<p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/qpf/excessive_rainfall_outlook_ero.php" target="_blank" rel="noopener">WPC Excessive Rainfall Outlook</a> (opens in a new tab).</p>
 <h3>WPC Excessive Rainfall Outlook images (live)</h3>
 <div id="g-eroimg"></div>
+<p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/qpf/excessive_rainfall_outlook_ero.php" target="_blank" rel="noopener">WPC Excessive Rainfall Outlook</a> (opens in a new tab).</p>
 <h3>Flood alerts</h3>
 <p>Flood watches, warnings and advisories are drawn on the <a href="now.html">watches, warnings and advisories map</a>.</p>
 
@@ -38,7 +40,7 @@
   var IMG = { 1: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', 2: 'https://www.wpc.ncep.noaa.gov/qpf/98ewbg.gif', 3: 'https://www.wpc.ncep.noaa.gov/qpf/99ewbg.gif', 4: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d4wbg.gif', 5: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d5wbg.gif' };
   WX.regionSwitch(document.getElementById('rs'), function (region) {
     WX.fillGrid(document.getElementById('g-ero'), [1,2,3,4,5].map(function (d) {
-      return { label: 'Day ' + d, items: [{ title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines (snapshot)', draw: WX.drawERO, day: d, region: region }] };
+      return { label: 'Day ' + d, items: [{ title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines', draw: WX.drawERO, day: d, region: region }] };
     }));
   });
   WX.fillGrid(document.getElementById('g-eroimg'), [1,2,3,4,5].map(function (d) {

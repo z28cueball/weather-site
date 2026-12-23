@@ -52,6 +52,12 @@
         .catch(function () { cb(null); });
     } else if (spec.ppp) {
       pppUrl(spec.ppp, cb);
+    } else if (spec.fallback && spec.src && spec.src.indexOf('php/') === 0 && window.location.protocol !== 'file:') {
+      /* PHP map: use it only if the server really returns an image; otherwise the snapshot. */
+      fetch(spec.src, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
+        var ct = r.headers.get('content-type') || '';
+        cb(r.ok && ct.indexOf('image/') === 0 ? spec.src : spec.fallback);
+      }).catch(function () { cb(spec.fallback); });
     } else {
       cb(spec.src);
     }
@@ -118,7 +124,11 @@
       holder.appendChild(img);
       resolveSrc(spec, function (u) {
         if (!u) { fail('Could not find the current image address.'); return; }
-        img.onerror = function () { fail('The source did not return an image.'); };
+        if (spec.fallback && window.location.protocol === 'file:') { u = spec.fallback; spec.fallback = null; img.dataset.fellBack = '1'; }
+        img.onerror = function () {
+          if (spec.fallback && !img.dataset.fellBack) { img.dataset.fellBack = '1'; img.src = spec.fallback; return; }
+          fail('The source did not return an image.');
+        };
         img.src = spec.nobust ? u : bust(u);
       });
     }

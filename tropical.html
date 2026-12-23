@@ -15,9 +15,11 @@
 
 <h2>Tropical (Atlantic)</h2>
 <p class="lead">Current systems and areas watched for development. Routine outlooks run June 1 to November 30; off-season the graphics stay at the last issue unless a special outlook is issued.</p>
+<div id="nhc-storms"></div>
 <div id="g-trop"></div>
 <ul class="links">
 <li><a href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener">National Hurricane Center</a></li>
+<li><a href="https://www.nhc.noaa.gov/gtwo.php?basin=atlc&amp;fdays=7" target="_blank" rel="noopener">NHC Tropical Weather Outlook</a></li>
 <li><a href="https://www.tropicaltidbits.com/storminfo/" target="_blank" rel="noopener">Tropical Tidbits storm info</a></li>
 </ul>
 
@@ -26,6 +28,19 @@
 <script>
 
 (function () {
+  /* Current storms from NHC CurrentStorms.json through php/nhc.php. Without PHP, try NHC directly; hide if neither works. */
+  var stormsEl = document.getElementById('nhc-storms');
+  function showStorms(d) {
+    var list = (d && d.activeStorms) || [];
+    stormsEl.innerHTML = '<h3>Current tropical cyclones (NHC)</h3>' + (list.length ? '<ul class="links">' + list.map(function (s) {
+      return '<li>' + (s.classification || '') + ' ' + (s.name || '') + (s.intensity ? ', ' + s.intensity + ' kt' : '') + (s.pressure ? ', ' + s.pressure + ' mb' : '') +
+        (s.lastUpdate ? ', updated ' + new Date(s.lastUpdate).toLocaleString([], {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '') + '</li>';
+    }).join('') + '</ul>' : '<p>None active.</p>');
+  }
+  fetch('php/nhc.php', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('php'); return r.json(); })
+    .catch(function () { return fetch('https://www.nhc.noaa.gov/CurrentStorms.json', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('nhc'); return r.json(); }); })
+    .then(showStorms).catch(function () { stormsEl.innerHTML = ''; });
+
   WX.fillGrid(document.getElementById('g-trop'), [
     { title: 'NHC 2-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_2d0.png' },
     { title: 'NHC 7-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_7d0.png' }

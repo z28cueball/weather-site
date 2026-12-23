@@ -1,0 +1,59 @@
+<?php
+/* Shared helpers for the refresh-on-load PHP scripts. No cron needed:
+   each request serves the cached copy while it is fresh, otherwise fetches
+   from the source, saves it in ../cache and serves it. */
+
+define('WX_CACHE_DIR', dirname(__DIR__) . '/cache');
+
+function wx_cache_path($name) {
+  if (!is_dir(WX_CACHE_DIR)) @mkdir(WX_CACHE_DIR, 0775, true);
+  return WX_CACHE_DIR . '/' . $name;
+}
+
+/* Download a URL. Returns the body or null. */
+function wx_fetch($url, $timeout = 25) {
+  if (function_exists('curl_init')) {
+    $c = curl_init($url);
+    curl_setopt_array($c, array(
+      CURLOPT_RETURNTRANSFER => true,
+      CURLOPT_FOLLOWLOCATION => true,
+      CURLOPT_CONNECTTIMEOUT => 10,
+      CURLOPT_TIMEOUT => $timeout,
+      CURLOPT_USERAGENT => 'weather-site (robnoll.com)',
+    ));
+    $body = curl_exec($c);
+    $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+    curl_close($c);
+    return ($body !== false && $code >= 200 && $code < 300) ? $body : null;
+  }
+  $ctx = stream_context_create(array('http' => array('timeout' => $timeout, 'user_agent' => 'weather-site (robnoll.com)')));
+  $body = @file_get_contents($url, false, $ctx);
+  return $body === false ? null : $body;
+}
+
+function wx_fresh($path, $maxAge) {
+  return is_file($path) && filesize($path) > 0 && (time() - filemtime($path)) < $maxAge;
+}
+
+function wx_save($path, $data) {
+  $tmp = $path . '.' . getmypid() . '.' . mt_rand() . '.tmp';
+  if (@file_put_contents($tmp, $data) !== false) @rename($tmp, $path);
+  @unlink($tmp);
+}
+
+/* Serve $path with headers. $state is fresh, refreshed or stale (upstream failed, older copy served). */
+function wx_serve($path, $type, $state) {
+  header('Content-Type: ' . $type);
+  header('Cache-Control: no-cache');
+  header('X-WX-Cache: ' . $state);
+  header('X-WX-Cache-Time: ' . gmdate('c', filemtime($path)));
+  readfile($path);
+  exit;
+}
+
+function wx_fail($msg) {
+  http_response_code(503);
+  header('Content-Type: text/plain');
+  echo $msg;
+  exit;
+}
