@@ -69,11 +69,17 @@
   function pppUrl(p, cb) {
     if (!cyclePromise) {
       cyclePromise = new Promise(function (resolve) {
-        var s = document.createElement('script');
-        s.src = 'https://www.wpc.ncep.noaa.gov/Prob_Precip/current_cycle_co.js?t=' + Date.now();
-        s.onload = function () { resolve(window.cycle || null); };
-        s.onerror = function () { resolve(null); };
-        document.head.appendChild(s);
+        /* php/cycle.php first (Chrome blocks WPC's own cycle file on other sites); WPC's file directly if PHP is not available. */
+        function load(src, next) {
+          var s = document.createElement('script');
+          s.src = src;
+          s.onload = function () { if (window.cycle) resolve(window.cycle); else next(); };
+          s.onerror = function () { next(); };
+          document.head.appendChild(s);
+        }
+        var direct = function () { load('https://www.wpc.ncep.noaa.gov/Prob_Precip/current_cycle_co.js?t=' + Date.now(), function () { resolve(null); }); };
+        if (window.location.protocol === 'file:') direct();
+        else load('php/cycle.php', direct);
       });
     }
     cyclePromise.then(function (cycle) {
@@ -81,6 +87,11 @@
       var h = parseInt(cycle.slice(8, 10), 10) % 6;
       var f = 24 * p.day - h;
       var office = p.office || 'None', pref = p.office || 'CONUS';
+      /* Through php/wpcppp.php, because Chrome blocks WPC's mapgen images on other sites. */
+      if (window.location.protocol !== 'file:') {
+        cb('php/wpcppp.php?day=' + p.day + '&product=' + p.product + '&ptype=' + p.ptype + '&office=' + office);
+        return;
+      }
       cb('https://www.wpc.ncep.noaa.gov/Prob_Precip/idss-map/mapgen.php?office=' + office +
         '&dataRegion=co&pointpreferences=' + pref + '&product=' + p.product + '&ptype=' + p.ptype +
         '&accum_period=24&fhour=' + f + '&theme=light');

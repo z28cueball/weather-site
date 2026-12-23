@@ -16,14 +16,17 @@ p.lead { margin: 4px 0 8px 0; }
 .region-switch button { font: inherit; padding: 3px 12px; border: 1px solid #000; background: #eee; cursor: pointer; }
 .region-switch button.on { background: #000; color: #fff; }
 
-.day-row { display: flex; align-items: stretch; margin-bottom: 8px; }
-.day-label { width: 70px; flex: 0 0 70px; font-weight: bold; padding-top: 4px; }
+/* Day label above its row, so day-row maps start at the same left edge as the other grids. */
+.day-row { display: block; margin-bottom: 10px; }
+.day-label { font-weight: bold; margin: 0 0 3px 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; flex: 1 1 auto; }
 
 figure.thumb { margin: 0; border: 1px solid #888; background: #fafafa; cursor: zoom-in; }
 figure.thumb:focus { outline: 2px solid #003399; }
 .thumb-img { background: #fff; min-height: 60px; display: flex; align-items: center; justify-content: center; }
 .thumb-img img, .thumb-img canvas { display: block; width: 100%; height: auto; }
+/* Keep a thumbnail from collapsing before its image arrives. */
+.thumb-img { min-height: 120px; }
 figure.thumb figcaption { font-size: 13px; padding: 3px 6px; border-top: 1px solid #ccc; background: #eee; }
 .thumb-note { font-size: 12px; padding: 2px 6px 4px 6px; color: #333; }
 figure.placeholder { cursor: default; border-style: dashed; }
@@ -57,7 +60,8 @@ ul.links li { margin: 2px 0; }
 .home-cols h2 { margin-top: 2px; }
 
 .outage-cols { display: grid; grid-template-columns: minmax(320px, 760px) minmax(320px, 1fr); gap: 12px; align-items: start; }
-.outage-cols .grid { grid-template-columns: 1fr; }
+.outage-cols .grid, .map-wide .grid { grid-template-columns: 1fr; }
+.map-wide { max-width: 760px; }
 td.home { font-weight: bold; }
 @media (max-width: 800px) { .outage-cols { grid-template-columns: 1fr; } }
 .outage-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin: 4px 0; }

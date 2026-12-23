@@ -40,11 +40,11 @@
   var IMG = { 1: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', 2: 'https://www.wpc.ncep.noaa.gov/qpf/98ewbg.gif', 3: 'https://www.wpc.ncep.noaa.gov/qpf/99ewbg.gif', 4: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d4wbg.gif', 5: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d5wbg.gif' };
   WX.regionSwitch(document.getElementById('rs'), function (region) {
     WX.fillGrid(document.getElementById('g-ero'), [1,2,3,4,5].map(function (d) {
-      return { label: 'Day ' + d, items: [{ title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines', draw: WX.drawERO, day: d, region: region }] };
+      return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines', draw: WX.drawERO, day: d, region: region };
     }));
   });
   WX.fillGrid(document.getElementById('g-eroimg'), [1,2,3,4,5].map(function (d) {
-    return { label: 'Day ' + d, items: [{ title: 'WPC Day ' + d + ' Excessive Rainfall Outlook (WPC image)', src: IMG[d], refresh: 900 }] };
+    return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook (WPC image)', src: IMG[d], refresh: 900 };
   }));
 })();
 

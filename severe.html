@@ -37,11 +37,11 @@
   var WX = window.WX;
   WX.regionSwitch(document.getElementById('rs'), function (region) {
     WX.fillGrid(document.getElementById('g-spc'), [1,2,3].map(function (d) {
-      return { label: 'Day ' + d, items: [{ title: 'SPC Day ' + d + ' categorical outlook, outlines', draw: WX.drawSPC, day: d, region: region }] };
+      return { title: 'SPC Day ' + d + ' categorical outlook, outlines', draw: WX.drawSPC, day: d, region: region };
     }));
   });
   WX.fillGrid(document.getElementById('g-spcimg'), [1,2,3].map(function (d) {
-    return { label: 'Day ' + d, items: [{ title: 'SPC Day ' + d + ' outlook (SPC image)', src: 'https://www.spc.noaa.gov/products/outlook/day' + d + 'otlk.png', refresh: 900 }] };
+    return { title: 'SPC Day ' + d + ' outlook (SPC image)', src: 'https://www.spc.noaa.gov/products/outlook/day' + d + 'otlk.png', refresh: 900 };
   }));
   WX.fillGrid(document.getElementById('g-reports'), [{ title: 'SPC storm reports, today', src: 'https://www.spc.noaa.gov/climo/reports/today.gif', refresh: 900 }]);
 })();
