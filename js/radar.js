@@ -1,7 +1,9 @@
 /* Local radar cards: NEXRAD super-resolution base reflectivity (Level III product N0B, 0.25 km x 0.5 deg)
    from the Iowa Environmental Mesonet, drawn over the site's own plain basemap (light land, county and state lines).
    Latest scan:  https://mesonet.agron.iastate.edu/data/gis/images/4326/ridge/<SITE>/N0B_0.png  (transparent PNG, lat/lon grid)
-   Past scans:   https://mesonet.agron.iastate.edu/archive/data/YYYY/MM/DD/GIS/ridge/<SITE>/N0B/<SITE>_N0B_YYYYMMDDHHMM.png
+   Past scans:   https://iem.weather.im/archive/data/YYYY/MM/DD/GIS/ridge/<SITE>/N0B/<SITE>_N0B_YYYYMMDDHHMM.png
+                 (mesonet.agron.iastate.edu/archive/... redirects there with a 302 that has no CORS header,
+                 so cross-origin image loads from the redirecting address fail)
    Scan list:    https://mesonet.agron.iastate.edu/json/radar.py?operation=list&radar=<SITE>&product=N0B&start=...&end=...
    The PNGs are on a latitude/longitude grid, so the map is drawn in latitude/longitude with longitude scaled by
    cos(middle latitude); the overlay then lines up exactly with a plain drawImage. */
@@ -9,6 +11,7 @@
   'use strict';
   var WX = window.WX;
   var IEM = 'https://mesonet.agron.iastate.edu';
+  var IEM_ARCHIVE = 'https://iem.weather.im'; /* serves the archived scans directly, with CORS */
   /* Image corners from the IEM world files (EPSG:4326): pixel size, upper-left pixel center. 1000 x 1000 px. */
   var SITES = {
     ENX: { name: 'Albany KENX', px: 0.011264, lon0: -79.696094, lat0: 48.218094 },
@@ -96,7 +99,7 @@
   function stamp(ts) { return ts.replace(/[-:TZ]/g, '').slice(0, 12); }  /* 2026-12-24T04:37Z -> 202612240437 */
   function frameUrl(site, ts) {
     var d = stamp(ts);
-    return IEM + '/archive/data/' + d.slice(0, 4) + '/' + d.slice(4, 6) + '/' + d.slice(6, 8) + '/GIS/ridge/' + site + '/N0B/' + site + '_N0B_' + d + '.png';
+    return IEM_ARCHIVE + '/archive/data/' + d.slice(0, 4) + '/' + d.slice(4, 6) + '/' + d.slice(6, 8) + '/GIS/ridge/' + site + '/N0B/' + site + '_N0B_' + d + '.png';
   }
 
   /* Loop: the last hour of scans (about 12 frames), played in the browser. */
