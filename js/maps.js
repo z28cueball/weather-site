@@ -248,7 +248,7 @@
   WX.HAZARD_COLORS = HAZARD;
 
   WX.drawHazards = function (canvas, spec) {
-    var view = spec.region === 'conus' ? 'conus' : 'ne';
+    var view = spec.region === 'conus' ? 'conus' : (spec.region === 'local' ? 'local' : 'ne');
     var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
     var ctx = m.ctx;
     filledBase(m);
@@ -272,7 +272,7 @@
       ctx.restore();
       filledLines(m);
       var upd = d.updated ? new Date(d.updated) : new Date();
-      WX.title(m, 'Current Hazards (' + (view === 'conus' ? 'Nationwide' : 'Northeast') + ')',
+      WX.title(m, 'Current Hazards (' + VIEW_NAMES[view] + ')',
         'api.weather.gov, updated ' + upd.toLocaleString(), '#000000', '#ffffff');
       var legend = Object.keys(seen).sort(function (a, b) { return seen[a].p - seen[b].p; }).slice(0, 14).map(function (k) {
         return { color: seen[k].c, label: k, textColor: '#000000' };
@@ -347,8 +347,8 @@
   }
 
   function drawFilled(canvas, spec, fc, styleOf, label, sub, missingText) {
-    var view = spec.region === 'conus' ? 'conus' : 'ne';
-    var m = WX.setupCanvas(canvas, view, view === 'ne' ? 1000 : 1200, 44);
+    var view = spec.region === 'conus' ? 'conus' : (spec.region === 'local' ? 'local' : 'ne');
+    var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
     var ctx = m.ctx;
     filledBase(m);
     var areas = [], seen = {};
@@ -363,7 +363,7 @@
     areas.forEach(function (a) { WX.pathGeometry(m, a.geom); ctx.fillStyle = a.st.fill; ctx.fill('evenodd'); });
     ctx.restore();
     filledLines(m);
-    WX.title(m, label + ' (' + (view === 'ne' ? 'Northeast' : 'Nationwide') + ')', sub, '#000000', '#ffffff');
+    WX.title(m, label + ' (' + VIEW_NAMES[view] + ')', sub, '#000000', '#ffffff');
     var items = Object.keys(seen).map(Number).sort(function (a, b) { return a - b; }).map(function (k) {
       return { color: seen[k].fill, label: seen[k].label, textColor: '#000000' };
     });

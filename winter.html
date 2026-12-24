@@ -46,9 +46,9 @@
 (function () {
   var WX = window.WX;
   var P = [['pw24ige4p00','4" snow or more'], ['pw24ige8p00','8" snow or more'], ['pw24ige12p0','12" snow or more'], ['pz24ige0p25','0.25" ice or more']];
-  /* Follows the sitewide map view toggle. Local shows the Northeast version. */
+  /* Follows the sitewide map view toggle. Local shows the Local extent. */
   WX.onView(function (view) {
-    var region = WX.viewFor(view, ['ne', 'conus']);
+    var region = view;
     var rows = [1,2,3].map(function (d) {
       return { label: 'Day ' + d, items: P.map(function (p) {
         return { title: 'Day ' + d + ': ' + p[1], src: 'php/ppp.php?day=' + d + '&prod=' + p[0] + '&view=' + region, fallback: 'img/ppp_' + region + '_d' + d + '_' + p[0] + '.png', nobust: true };
@@ -62,9 +62,9 @@
     { title: 'BTV storm total snow', src: 'https://www.weather.gov/images/btv/winter/StormTotalSnow.jpg' },
     { title: 'BTV storm total ice', src: 'https://www.weather.gov/images/btv/winter/StormTotalIce.jpg' }
   ]);
-  /* Follows the sitewide map view toggle. Local shows the Northeast version. */
+  /* Follows the sitewide map view toggle. Local shows the Local extent. */
   WX.onView(function (view) {
-    var region = WX.viewFor(view, ['ne', 'conus']);
+    var region = view;
     WX.fillGrid(document.getElementById('g-wssi'), [1,2,3].map(function (d) {
       return { title: 'WSSI Day ' + d + ' overall winter storm impacts', draw: WX.drawWSSI, day: d, region: region };
     }));

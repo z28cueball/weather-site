@@ -35,9 +35,9 @@
 
 (function () {
   var WX = window.WX;
-  /* Follows the sitewide map view toggle. Local shows the Northeast version. */
+  /* Follows the sitewide map view toggle. Local shows the Local extent. */
   WX.onView(function (view) {
-    var region = WX.viewFor(view, ['ne', 'conus']);
+    var region = view;
     WX.fillGrid(document.getElementById('g-ero'), [1,2,3,4,5].map(function (d) {
       return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook', draw: WX.drawERO, day: d, region: region };
     }));

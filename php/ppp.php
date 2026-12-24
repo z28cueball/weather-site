@@ -3,7 +3,7 @@
      Slight   at least 10%: blue  (0,0,255)
      Moderate at least 40%: green (0,139,0)
      High     at least 70%: red   (255,0,0)
-   php/ppp.php?day=1..3&prod=pw24ige4p00|pw24ige8p00|pw24ige12p0|pz24ige0p25&view=ne|conus -> PNG
+   php/ppp.php?day=1..3&prod=pw24ige4p00|pw24ige8p00|pw24ige12p0|pz24ige0p25&view=local|ne|conus -> PNG
    Reads WPC's GeoTIFF (32-bit float, deflate) directly with zlib; needs the GD extension to draw. */
 require __DIR__ . '/common.php';
 
@@ -16,7 +16,7 @@ $PRODS = array(
 $day = isset($_GET['day']) ? intval($_GET['day']) : 0;
 $prod = isset($_GET['prod']) ? $_GET['prod'] : '';
 $view = isset($_GET['view']) ? $_GET['view'] : 'ne';
-if ($day < 1 || $day > 3 || !isset($PRODS[$prod]) || !in_array($view, array('ne', 'conus'), true)) {
+if ($day < 1 || $day > 3 || !isset($PRODS[$prod]) || !in_array($view, array('local', 'ne', 'conus'), true)) {
   http_response_code(400); exit('bad parameters');
 }
 if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not available');
@@ -181,6 +181,7 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
   $unpackFmt = $le ? 'g' : 'G';
 
   if ($view === 'ne') { $bbox = array(-80.8, 40.3, -66.7, 47.6); $scale = 700.0; $counties = true; }
+  elseif ($view === 'local') { $bbox = array(-73.85, 42.45, -70.30, 45.60); $scale = 200.0; $counties = true; }
   else { $bbox = array(-125.0, 24.0, -66.0, 50.0); $scale = 3000.0; $counties = false; }
 
   /* projected extent of the view, sampled along its edges */
@@ -277,7 +278,7 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
   $black = imagecolorallocate($im, 0, 0, 0);
   $gray = imagecolorallocate($im, 60, 60, 60);
   $fs = max(14, intval($w / 45));
-  wx_text($im, $fs, 8, 4 + $fs, 'Day ' . $day . ': Chance of ' . $label . '  (' . ($view === 'ne' ? 'Northeast' : 'Nationwide') . ')', $black, $font);
+  wx_text($im, $fs, 8, 4 + $fs, 'Day ' . $day . ': Chance of ' . $label . '  (' . ($view === 'ne' ? 'Northeast' : ($view === 'local' ? 'Local' : 'Nationwide')) . ')', $black, $font);
   $cyc = substr($cycle, 0, 4) . '-' . substr($cycle, 4, 2) . '-' . substr($cycle, 6, 2) . ' ' . substr($cycle, 8, 2) . 'Z';
   wx_text($im, intval($fs * 0.7), 8, 6 + $fs + intval($fs * 0.7) + 2, 'WPC probability data, cycle ' . $cyc, $gray, $font);
   /* legend: same as the browser-drawn filled maps (WX.legend): font max(11, w/70), swatch 1.4 x fs by fs,

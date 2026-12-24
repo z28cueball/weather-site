@@ -35,18 +35,62 @@
     });
   }
 
+  /* Inverse of the site's Lambert conformal conic (WX.lcc), to find the latitude/longitude of a map pixel. */
+  var RD = 6378137, DG = Math.PI / 180;
+  var PN = Math.log(Math.cos(33 * DG) / Math.cos(45 * DG)) / Math.log(Math.tan(Math.PI / 4 + 45 * DG / 2) / Math.tan(Math.PI / 4 + 33 * DG / 2));
+  var PF = Math.cos(33 * DG) * Math.pow(Math.tan(Math.PI / 4 + 45 * DG / 2), PN) / PN;
+  var PRHO0 = RD * PF / Math.pow(Math.tan(Math.PI / 4 + 39 * DG / 2), PN);
+  function lccInv(x, y) {
+    var rho = Math.sqrt(x * x + (PRHO0 - y) * (PRHO0 - y));
+    var th = Math.atan2(x, PRHO0 - y);
+    return [th / PN / DG - 96, (2 * Math.atan(Math.pow(RD * PF / rho, 1 / PN)) - Math.PI / 2) / DG];
+  }
+
+  /* Local extent (WX.VIEWS.local) in the site's projection, same sampling as WX.setupCanvas. */
   function setup(canvas, s, titleH) {
-    var e = extent(s);
-    var midLat = (e.north + e.south) / 2, kx = Math.cos(midLat * Math.PI / 180);
-    var w = 900, h = Math.round(w * (e.north - e.south) / ((e.east - e.west) * kx));
-    canvas.width = w; canvas.height = h + titleH;
-    canvas.style.width = '100%';
-    var ctx = canvas.getContext('2d');
-    var sc = w / ((e.east - e.west) * kx);
-    return {
-      ctx: ctx, w: w, h: h, top: titleH, counties: true, ext: e,
-      px: function (lon, lat) { return [(lon - e.west) * kx * sc, titleH + (e.north - lat) * sc]; }
-    };
+    var b = WX.VIEWS.local.bbox, xs = [], ys = [];
+    for (var i = 0; i <= 50; i++) {
+      var t = i / 50;
+      [[b[0] + (b[2] - b[0]) * t, b[1]], [b[0] + (b[2] - b[0]) * t, b[3]], [b[0], b[1] + (b[3] - b[1]) * t], [b[2], b[1] + (b[3] - b[1]) * t]].forEach(function (p) {
+        var q = WX.lcc(p[0], p[1]); xs.push(q[0]); ys.push(q[1]);
+      });
+    }
+    var xmin = Math.min.apply(null, xs), xmax = Math.max.apply(null, xs);
+    var ymin = Math.min.apply(null, ys), ymax = Math.max.apply(null, ys);
+    var m = WX.setupCanvas(canvas, 'local', 1000, titleH);
+    var sc = m.scale;
+    m.ext = extent(s);
+    /* Source pixel in this radar's image for each map pixel (nearest neighbor), computed once per canvas. */
+    var e = m.ext, idx = new Int32Array(m.w * m.h);
+    for (var y = 0; y < m.h; y++) {
+      for (var x = 0; x < m.w; x++) {
+        var ll = lccInv(xmin + (x + 0.5) / sc, ymax - (y + 0.5) / sc);
+        var ix = Math.floor((ll[0] - e.west) / s.px), iy = Math.floor((e.north - ll[1]) / s.px);
+        idx[y * m.w + x] = (ix >= 0 && ix < 1000 && iy >= 0 && iy < 1000) ? iy * 1000 + ix : -1;
+      }
+    }
+    m.idx = idx;
+    m.src = document.createElement('canvas'); m.src.width = 1000; m.src.height = 1000;
+    return m;
+  }
+
+  /* Draw the radar image, resampled from its latitude/longitude grid onto the Local map. */
+  function overlay(m, im) {
+    var sctx = m.src.getContext('2d');
+    sctx.clearRect(0, 0, 1000, 1000);
+    sctx.drawImage(im, 0, 0);
+    var sd = sctx.getImageData(0, 0, 1000, 1000).data;
+    var out = m.ctx.createImageData(m.w, m.h), od = out.data, idx = m.idx;
+    for (var k = 0; k < idx.length; k++) {
+      var j = idx[k];
+      if (j < 0) continue;
+      var a = sd[j * 4 + 3];
+      if (!a) continue;
+      od[k * 4] = sd[j * 4]; od[k * 4 + 1] = sd[j * 4 + 1]; od[k * 4 + 2] = sd[j * 4 + 2]; od[k * 4 + 3] = a;
+    }
+    var tmp = document.createElement('canvas'); tmp.width = m.w; tmp.height = m.h;
+    tmp.getContext('2d').putImageData(out, 0, 0);
+    m.ctx.drawImage(tmp, 0, m.top);
   }
 
   function base(m) {
@@ -79,7 +123,7 @@
 
   function drawFrame(m, s, im, when, loopText) {
     base(m);
-    if (im) { m.ctx.save(); m.ctx.beginPath(); m.ctx.rect(0, m.top, m.w, m.h); m.ctx.clip(); m.ctx.drawImage(im, 0, m.top, m.w, m.h); m.ctx.restore(); }
+    if (im) overlay(m, im);
     boundaries(m);
     title(m, s, when, loopText);
   }

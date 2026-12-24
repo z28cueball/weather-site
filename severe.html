@@ -45,15 +45,15 @@
 
 (function () {
   var WX = window.WX;
-  /* Follows the sitewide map view toggle. Local shows the Northeast version. */
+  /* Follows the sitewide map view toggle. Local shows the Local extent. */
   WX.onView(function (view) {
-    var region = WX.viewFor(view, ['ne', 'conus']);
+    var region = view;
     WX.fillGrid(document.getElementById('g-spc'), [1,2,3].map(function (d) {
       return { title: 'SPC Day ' + d + ' categorical outlook', draw: WX.drawSPC, day: d, region: region };
     }));
   });
   WX.onView(function (view) {
-    var region = view === 'conus' ? 'conus' : 'ne';
+    var region = view;
     WX.fillGrid(document.getElementById('g-hazards'), [
       { title: 'Current hazards, ' + WX.VIEW_NAMES[region], draw: WX.drawHazards, region: region, refresh: 300 }
     ]);

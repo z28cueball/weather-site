@@ -355,8 +355,8 @@
     conus: { bbox: [-125, 24, -66, 50], counties: false },
     ne: { bbox: [-80.8, 40.3, -66.7, 47.6], counties: true }
   };
-  /* Local: Sullivan County NH and Windsor County VT with the surrounding counties. */
-  WX.VIEWS.local = { bbox: [-73.9, 42.55, -71.1, 44.55], counties: true };
+  /* Local: Vermont and New Hampshire filling the frame. */
+  WX.VIEWS.local = { bbox: [-73.85, 42.45, -70.30, 45.60], counties: true };
 
   /* Set up a canvas for a view; returns {ctx, px(lon,lat), w, h, top} */
   WX.setupCanvas = function (canvas, view, width, titleH) {

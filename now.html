@@ -89,14 +89,15 @@
 
 (function () {
   var WX = window.WX;
-  /* Follows the sitewide map view toggle in the header. Local shows the Northeast view, except radar. */
+  /* Follows the sitewide map view toggle in the header. Local shows the Local extent, except the WWA map, which stays at the Northeast extent. */
   WX.onView(function (view) {
-    var region = view === 'conus' ? 'conus' : 'ne';
+    var region = view === 'conus' ? 'conus' : 'ne'; /* WWA stays at the Northeast extent on Local */
+    var hregion = view; /* current hazards: Local shows the Local extent */
     WX.fillGrid(document.getElementById('g-wwa'), [
       { title: 'Watches, warnings & advisories, ' + WX.VIEW_NAMES[region], draw: WX.drawWWA, region: region, refresh: 300 }
     ]);
     WX.fillGrid(document.getElementById('g-hazards'), [
-      { title: 'Current hazards, ' + WX.VIEW_NAMES[region], draw: WX.drawHazards, region: region, refresh: 300 }
+      { title: 'Current hazards, ' + WX.VIEW_NAMES[hregion], draw: WX.drawHazards, region: hregion, refresh: 300 }
     ]);
     WX.fillGrid(document.getElementById('g-radar'), WX.radarCards(view));
     document.querySelector('.now-radar').classList.toggle('radar-three', view === 'local');

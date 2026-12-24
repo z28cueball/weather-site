@@ -126,23 +126,24 @@
   }).catch(function (e) { status.textContent = 'Could not load alert data: ' + e.message; });
 
   /* Overview page thumbnails. They follow the sitewide map view toggle in the header.
-     Local shows the Northeast version, except radar: Local shows Albany KENX, Burlington KCXX and Gray KGYX,
+     Local shows the Local extent, except the WWA map, which stays at the Northeast extent; radar: Local shows Albany KENX, Burlington KCXX and Gray KGYX,
      Northeast shows Northeast radar, Nationwide shows CONUS radar.
      The tropical (NHC) thumbnail is national only and does not change. */
   function overviewThumbs(view) {
-    var neView = view === 'conus' ? 'conus' : 'ne';
+    var neView = view === 'conus' ? 'conus' : 'ne'; /* WWA stays at the Northeast extent on Local */
+    var lView = view; /* Local shows the Local extent */
     if (document.getElementById('g-wwa')) WX.fillGrid(document.getElementById('g-wwa'), [
       { title: 'Watches, warnings & advisories, ' + WX.VIEW_NAMES[neView], draw: WX.drawWWA, region: neView, refresh: 300 }
     ]);
     if (document.getElementById('g-radar') && WX.radarCards) WX.fillGrid(document.getElementById('g-radar'), WX.radarCards(view));
     if (document.getElementById('g-winter')) WX.fillGrid(document.getElementById('g-winter'), [
-      { title: 'Day 1 chance of 4" snow or more, ' + WX.VIEW_NAMES[neView] + ' (old WPC colors)', src: 'php/ppp.php?day=1&prod=pw24ige4p00&view=' + neView, fallback: 'img/ppp_' + neView + '_d1_pw24ige4p00.png', nobust: true }
+      { title: 'Day 1 chance of 4" snow or more, ' + WX.VIEW_NAMES[lView] + ' (old WPC colors)', src: 'php/ppp.php?day=1&prod=pw24ige4p00&view=' + lView, fallback: 'img/ppp_' + lView + '_d1_pw24ige4p00.png', nobust: true }
     ]);
     if (document.getElementById('g-severe')) WX.fillGrid(document.getElementById('g-severe'), [
-      { title: 'SPC Day 1 outlook, ' + WX.VIEW_NAMES[neView], draw: WX.drawSPC, day: 1, region: neView }
+      { title: 'SPC Day 1 outlook, ' + WX.VIEW_NAMES[lView], draw: WX.drawSPC, day: 1, region: lView }
     ]);
     if (document.getElementById('g-flood')) WX.fillGrid(document.getElementById('g-flood'), [
-      { title: 'WPC Day 1 Excessive Rainfall Outlook, ' + WX.VIEW_NAMES[neView], draw: WX.drawERO, day: 1, region: neView }
+      { title: 'WPC Day 1 Excessive Rainfall Outlook, ' + WX.VIEW_NAMES[lView], draw: WX.drawERO, day: 1, region: lView }
     ]);
   }
   if (document.getElementById('g-wwa')) WX.onView(overviewThumbs);
