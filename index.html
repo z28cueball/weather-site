@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html" class="here">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html" class="here">Overview</a> <a href="now.html">Now</a> <a href="outlooks.html">Outlooks</a> <a href="severe.html">Severe</a> <a href="winter.html">Winter</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a></nav>
 </header>
 <main>
 
@@ -18,7 +18,9 @@
 <div id="status" class="status-box">Loading active alerts...</div>
 </details>
 <div class="home-cols">
-<section><h2>Now</h2><div id="g-now"></div><p><a href="now.html">Now page</a></p></section>
+<section><h2>WWA map</h2><div id="g-wwa"></div><p><a href="now.html">Now page</a></p></section>
+<section><h2>Radar</h2><div id="g-radar"></div><p><a href="now.html">Now page</a></p></section>
+<section><h2>NWS Gray daily briefing</h2><div id="g-brief"></div><p><a href="https://www.weather.gov/gyx/EMhome" target="_blank" rel="noopener">GYX emergency manager briefing page</a></p></section>
 <section><h2>Winter</h2><div id="g-winter"></div><p><a href="winter.html">Winter page</a></p></section>
 <section><h2>Severe</h2><div id="g-severe"></div><p><a href="severe.html">Severe page</a></p></section>
 <section><h2>Flood</h2><div id="g-flood"></div><p><a href="flood.html">Flood page</a></p></section>
@@ -41,6 +43,7 @@
 <script src="js/site.js"></script>
 <script src="data/ero.js"></script>
 <script src="js/maps.js"></script>
+<script src="js/radar.js"></script>
 <script src="js/status.js"></script>
 </body>
 </html>

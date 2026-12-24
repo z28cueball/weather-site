@@ -109,3 +109,56 @@ All 213 Eversource towns and all 118 NHEC towns matched, with one spelling alias
 ## What the site does
 
 `php/outages.php` fetches the vtoutages county and town lists, the Eversource NH town report and the NHEC town summary, places towns in counties, and returns one small JSON file. It caches for 15 minutes in `cache/outages.json`, serves the older copy if every source fails, and returns 503 if there is no copy. `js/outages.js` draws a static NH and VT county map on a canvas and writes a county table and a table of towns with outages. If php/outages.php cannot be reached (for example opened from a local folder), the saved copy in `data/outages.js` is shown and labeled as a saved copy.
+
+## Round 6 (Dec 23 2026): radar, lightning, hazards, winter images, speed
+
+### Local radar: super-resolution base reflectivity on a plain map
+
+Rob wants super-resolution base reflectivity (NEXRAD Level III product N0B, 0.25 km range x 0.5 degree azimuth), but not the College of DuPage map style.
+
+Sources checked on Dec 23 2026:
+
+| Source | Result |
+| --- | --- |
+| COD NEXRAD ENX | Super-resolution (N0B), black background; Rob dislikes the map. |
+| NWS ridge standard `KENX_0.gif`, `KCXX_0.gif`, `KGYX_0.gif` (600 x 550) | Standard images; the Albany one looks blockier than COD's, so treated as not super-resolution. Loops `*_loop.gif` exist, and frames `_0` to `_9`. |
+| IEM `GIS/radmap.php?layers[]=ridge&ridge_radar=ENX&ridge_product=N0B` | Returned a map with counties but no radar, with or without `uscounties`, `bbox` or other layer order. The `nexrad` (composite) layer does draw, but that is the composite, not single-site super-res. IEM's RadMap API page also asks that it not be used on high-traffic sites. |
+| IEM raw N0B images `https://mesonet.agron.iastate.edu/data/gis/images/4326/ridge/<SITE>/N0B_0.png` | Works for ENX, CXX and GYX. 1000 x 1000 transparent PNG on a latitude/longitude grid, with a world file (`N0B_0.wld`) giving the corners, and `N0B_0.json` giving the scan time. CORS `Access-Control-Allow-Origin: *`. |
+| IEM archive `https://mesonet.agron.iastate.edu/archive/data/YYYY/MM/DD/GIS/ridge/<SITE>/N0B/<SITE>_N0B_YYYYMMDDHHMM.png` | Past scans, about every 5 minutes. The scan list comes from `json/radar.py?operation=list&radar=<SITE>&product=N0B&start=...&end=...`. |
+
+Choice: draw the IEM N0B image over the site's own plain basemap in the browser (`js/radar.js`). The basemap uses the site's state and county files, light land and pale blue water. Because the radar image is on a lat/lon grid, the radar map is drawn in lat/lon with longitude scaled by cos(middle latitude), so the overlay lines up exactly. The loop plays the last hour of archived scans (about 12 frames) on a canvas.
+
+Radar IDs: the Burlington VT radar is KCXX (IEM `CXX`); KBTV is the Burlington forecast office. Albany is KENX (IEM `ENX`), Gray is KGYX (IEM `GYX`).
+
+Northeast and Nationwide radar cards use the NWS ridge images `NORTHEAST_0.gif` / `NORTHEAST_loop.gif` and `CONUS_0.gif` / `CONUS_loop.gif`.
+
+### Lightning
+
+`https://images.lightningmaps.org/blitzortung/america/index.php?map=usa` works from the server but is blocked on Rob's work network. `php/lightning.php` fetches it on robnoll.com, cached 5 minutes.
+
+### Current hazards map
+
+The weather.gov front page map is `https://www.weather.gov/wwamap/png/US.png` (800 x 500, CONUS only, no Northeast version). To follow the map view toggle, the site draws its own filled map from `api.weather.gov/alerts/active`, using the standard NWS hazard colors and priority order listed at https://www.weather.gov/help-map/.
+
+### WSSI and Winter Storm Outlook images
+
+The Winter page used `wwd/wssi/images/web_CONUS_WSSI_Maximum_Overall.png` and `wwd/wso/images/WSO_sn_d1.png` / `WSO_ice_d1.png`. Those are transparent overlay layers for WPC's interactive (ArcGIS) maps; the background map is drawn separately by that map, which is why Rob saw the content but no background. WPC also publishes static images with the background included, listed on the "Retrieve Static Images" parts of those pages:
+
+- WSSI: `https://www.wpc.ncep.noaa.gov/wwd/wssi/images/WSSI_OVERALL_Day<1-3>_CONUS_Day<1-3>.png` (1000 x 753)
+- WSO snow/ice: `https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_snow_day_<1-3>.png` and `WSO_ice_day_<1-3>.png` (1667 x 1239)
+
+### Recolored WPC probability maps (php/ppp.php) speed
+
+When the cached map was older than 30 minutes, the request waited while the server downloaded WPC's cycle file and GeoTIFF and redrew the map (about 24 s seen on the live server once). Now any saved copy is sent immediately, and if it is older than 30 minutes it is redrawn after the image has been sent (at most one refresh per map every 2 minutes). The browser also no longer sends a HEAD request before each map. php/wpcppp.php works the same way, and uses the cycle saved by php/cycle.php when it is under 10 minutes old.
+
+### Models
+
+No free embeddable interactive model viewer was found for these sources: Pivotal Weather answers with a human-verification page and sends `X-Frame-Options: SAMEORIGIN`; Tropical Tidbits sends `X-Frame-Options: SAMEORIGIN`. SPC's HRRR browser sends a CSP that allows framing, but it covers only HRRR. Windy offers an embeddable map widget, but it is Windy's own viewer, not one of Rob's model links. The Models page uses link cards.
+
+### NWS daily briefing slide
+
+NWS Gray's emergency manager briefing page https://www.weather.gov/gyx/EMhome has a "Briefing Slide" tab showing `https://www.weather.gov/images/gyx/WxStory/WeatherStory1.png` (1536 x 864), titled "Daily Decision Support Briefing". NWS Burlington's briefing page https://www.weather.gov/btv/EMBriefing has no such slide tab; `https://www.weather.gov/images/btv/WxStory/WeatherStory1.png` exists but is a weather story graphic, and BTV's decision support packet is a PDF (`/media/btv/DssPacket.pdf`). Only the GYX slide is used.
+
+### Links page
+
+Checked Dec 23 2026. Dead: InstantWeatherMaps GFS surface (did not respond) and iNWS report (decommissioned). Pivotal Weather answers with a human-verification page to automated checks but is Rob's model link, so it is kept on Models. All other Links page bookmarks were moved to the related pages.
