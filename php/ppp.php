@@ -273,7 +273,7 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
   $fs = max(14, intval($w / 45));
   wx_text($im, $fs, 8, 4 + $fs, 'Day ' . $day . ': Chance of ' . $label . '  (' . ($view === 'ne' ? 'Northeast' : 'Nationwide') . ')', $black, $font);
   $cyc = substr($cycle, 0, 4) . '-' . substr($cycle, 4, 2) . '-' . substr($cycle, 6, 2) . ' ' . substr($cycle, 8, 2) . 'Z';
-  wx_text($im, intval($fs * 0.7), 8, 6 + $fs + intval($fs * 0.7) + 2, 'Recolored from WPC probability data, cycle ' . $cyc . '. Old WPC colors: slight 10%+, moderate 40%+, high 70%+', $gray, $font);
+  wx_text($im, intval($fs * 0.7), 8, 6 + $fs + intval($fs * 0.7) + 2, 'WPC probability data, cycle ' . $cyc, $gray, $font);
   /* legend: same as the browser-drawn filled maps (WX.legend): font max(11, w/70), swatch 1.4 x fs by fs,
      white panel behind, upper left */
   $lf = max(11, intval(round($w / 70)));

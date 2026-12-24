@@ -51,3 +51,10 @@ Kept on purpose: source credits, update times, short labels such as "(old wwa.gi
 - Flood, source line under WPC's own outlook images: "Source: WPC Excessive Rainfall Outlook."
 - Flood, card titles "WPC Day N Excessive Rainfall Outlook, outlines" (now "WPC Day N Excessive Rainfall Outlook")
 - Overview, Severe thumbnail title "SPC Day 1 outlook, outlines, <view>" (now "SPC Day 1 outlook, <view>")
+
+## Removed Dec 24, 2026 (final sweep for note text)
+
+- Flood, section: "Flood alerts" / "Flood watches, warnings and advisories are drawn on the watches, warnings and advisories map."
+- Current hazards map subtitle (Now and Severe): "Active NWS warnings, watches and advisories from api.weather.gov, updated <time>. NWS hazard colors." Now "api.weather.gov, updated <time>".
+- Winter chance map subtitle: "Recolored from WPC probability data, cycle <cycle>. Old WPC colors: slight 10%+, moderate 40%+, high 70%+" Now "WPC probability data, cycle <cycle>". The color key above the grid and the legend stay.
+- Excessive rainfall map subtitle: dropped the leading "Live". A saved snapshot still says "Snapshot saved <time>".

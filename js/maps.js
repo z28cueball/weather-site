@@ -273,7 +273,7 @@
       filledLines(m);
       var upd = d.updated ? new Date(d.updated) : new Date();
       WX.title(m, 'Current Hazards (' + (view === 'conus' ? 'Nationwide' : 'Northeast') + ')',
-        'Active NWS warnings, watches and advisories from api.weather.gov, updated ' + upd.toLocaleString() + '. NWS hazard colors.', '#000000', '#ffffff');
+        'api.weather.gov, updated ' + upd.toLocaleString(), '#000000', '#ffffff');
       var legend = Object.keys(seen).sort(function (a, b) { return seen[a].p - seen[b].p; }).slice(0, 14).map(function (k) {
         return { color: seen[k].c, label: k, textColor: '#000000' };
       });
@@ -406,8 +406,8 @@
     return getERO(spec.day).then(function (res) {
       var fc = res.fc;
       var f0 = fc.features && fc.features[0];
-      var sub = (res.live ? 'Live' : 'Snapshot saved ' + ((window.WX_ERO && window.WX_ERO.saved) || '')) +
-        (f0 && f0.properties.ISSUE_TIME ? '. Issued ' + f0.properties.ISSUE_TIME + ', valid ' + f0.properties.VALID_TIME : '');
+      var sub = (res.live ? '' : 'Snapshot saved ' + ((window.WX_ERO && window.WX_ERO.saved) || '') + (f0 && f0.properties.ISSUE_TIME ? '. ' : '')) +
+        (f0 && f0.properties.ISSUE_TIME ? 'Issued ' + f0.properties.ISSUE_TIME + ', valid ' + f0.properties.VALID_TIME : '');
     drawFilled(canvas, spec, fc, function (p) { var k = eroKey(p.OUTLOOK); return k ? ERO_FILL[k] : null; },
         'WPC Day ' + spec.day + ' Excessive Rainfall Outlook', sub, 'No excessive rainfall areas in this outlook.');
     });
