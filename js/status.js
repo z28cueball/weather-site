@@ -144,7 +144,7 @@
   }
   if (document.getElementById('g-wwa')) WX.onView(overviewThumbs);
   if (document.getElementById('g-brief')) WX.fillGrid(document.getElementById('g-brief'), [
-    { title: 'NWS Gray daily decision support briefing (click to open the briefing page)', src: 'https://www.weather.gov/images/gyx/WxStory/WeatherStory1.png', href: 'https://www.weather.gov/gyx/EMhome', refresh: 1800 }
+    { title: 'NWS Gray daily decision support briefing', src: 'https://www.weather.gov/images/gyx/WxStory/WeatherStory1.png', href: 'https://www.weather.gov/gyx/EMhome', refresh: 1800 }
   ]);
   if (document.getElementById('g-flood')) WX.fillGrid(document.getElementById('g-flood'), [
     { title: 'WPC Day 1 Excessive Rainfall Outlook', src: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', refresh: 900 }

@@ -12,3 +12,25 @@ Developer and background notes taken off the pages on Dec 24 2026 for a cleaner 
 - Outage "Saved copy" message named php/outages.php; it now says the outage data could not be loaded.
 
 Earlier Links page notes (Dec 22 2026 check results such as "Works. Keep as link.") went away with the Links page. Dead bookmarks dropped then: InstantWeatherMaps GFS surface (did not respond) and iNWS report (decommissioned Oct 22 2026).
+
+## More notes removed, Dec 24 2026 (second pass)
+
+- Status box summary, every page: "(click to hide)" / "(click to show)" after the title. The caret already shows it opens and closes.
+- Overview: "Click any thumbnail to enlarge it. Close with the X or the Esc key."
+- Overview, briefing caption: "(click to open the briefing page)".
+- Now, lead: "Watches, warnings and advisories, current hazards, radar, power outages and lightning. Click a thumbnail to enlarge; X or Esc closes."
+- Now, under the WWA card: "Outlines only, as on the old SPC wwa.gif: severe thunderstorm blue, tornado red, flood and flash flood green, winter yellow for advisories, white for watches, pink for warnings. Severe thunderstorm and tornado warnings also get a diamond in each warned county. Other alert types are not shown."
+- Now, current hazards source line: "All active warnings, watches, advisories and statements, drawn from api.weather.gov with the NWS hazard colors."
+- Now, radar, Local view: "Local: Albany, Burlington and Gray super-resolution base reflectivity (0.25 km x 0.5 degree), on a plain county map."
+- Now, power outages: "Sullivan NH and Windsor VT are outlined in blue." The legend already marks them.
+- Now, lightning: "Source: LightningMaps.org." The CC BY-SA 4.0 credit line below it already links the source.
+- Outlooks heading: "NWS Graphical Hazardous Weather Outlook, GYX and BTV side by side, one row per day" became "NWS Graphical Hazardous Weather Outlook".
+- Outlooks heading: "WPC Day 3-7 Hazards Outlook (WPC image)" lost "(WPC image)".
+- Severe: "Click a map to open the SPC page with the discussions or watches."; captions "(click for the discussions)", "(click for the watches)"; "(SPC image)" in the SPC outlook image captions.
+- Severe, lead: "SPC convective outlooks, one row per day, drawn as colored outlines."
+- Winter heading: "WPC Winter Storm Severity Index and experimental Winter Storm Outlook (WPC images)" lost "(WPC images)".
+- Flood, lead: "WPC Excessive Rainfall Outlook, one row per day."; "(WPC image)" in the WPC image captions.
+- Forecast Text: "Plain text as issued, from api.weather.gov." before "Choose a product:".
+- Models: "Model viewers, one card per site."
+
+Kept on purpose: source credits, update times, short labels such as "(old wwa.gif style)", "(NWS hazard colors, filled)", "(old WPC colors)", the Winter color key "Old WPC colors: slight (at least 10%) blue, ...", "Choose a hazard type:", "Choose a product:", and the Tropical off-season sentence about graphics staying at the last issue.

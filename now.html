@@ -19,33 +19,28 @@
 </details>
 
 <h2>Now</h2>
-<p class="lead">Watches, warnings and advisories, current hazards, radar, power outages and lightning. Click a thumbnail to enlarge; X or Esc closes.</p>
-
 <div class="now-grid">
 <section class="now-sec">
 <h3>Watches, warnings and advisories (old wwa.gif style)</h3>
 <div id="g-wwa"></div>
 <p class="small">Source: <a href="https://www.spc.noaa.gov/products/wwa/" target="_blank" rel="noopener">SPC watch/warning/advisory map</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a>, <a href="http://www.spc.noaa.gov/products/wwa/wwa.gif" target="_blank" rel="noopener">SPC wwa.gif</a>. Data from api.weather.gov.</p>
-<p class="small">Outlines only, as on the old SPC wwa.gif: severe thunderstorm blue, tornado red, flood and flash flood green, winter yellow for advisories, white for watches, pink for warnings. Severe thunderstorm and tornado warnings also get a diamond in each warned county. Other alert types are not shown.</p>
 </section>
 
 <section class="now-sec">
 <h3>Current hazards (NWS hazard colors, filled)</h3>
 <div id="g-hazards"></div>
-<p class="small">Source: <a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a>. All active warnings, watches, advisories and statements, drawn from api.weather.gov with the <a href="https://www.weather.gov/help-map/" target="_blank" rel="noopener">NWS hazard colors</a>.</p>
+<p class="small">Source: <a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a>.</p>
 </section>
 
 <section class="now-sec now-radar">
 <h3>Radar</h3>
 <div id="g-radar"></div>
 <p class="small">Source: <a href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar</a>, <a href="https://mesonet.agron.iastate.edu/GIS/ridge.phtml" target="_blank" rel="noopener">Iowa Environmental Mesonet NEXRAD</a>. More: <a href="https://radar.weather.gov/?settings=v1_eyJhZ2VuZGEiOnsiaWQiOiJsb2NhbCIsImNlbnRlciI6Wy03My4xNCw0My4yMzRdLCJ6b29tIjo4LCJmaWx0ZXIiOiJXU1ItODhEIiwibGF5ZXIiOiJicmVmX3JhdyIsInN0YXRpb24iOiJLRU5YIiwidHJhbnNwYXJlbnQiOnRydWUsImFsZXJ0c092ZXJsYXkiOnRydWUsInN0YXRpb25JY29uc092ZXJsYXkiOnRydWV9LCJhbmltYXRpbmciOmZhbHNlLCJiYXNlIjoic3RhbmRhcmQiLCJjb3VudHkiOmZhbHNlLCJjd2EiOmZhbHNlLCJzdGF0ZSI6ZmFsc2UsIm1lbnUiOnRydWUsInNob3J0RnVzZWRPbmx5Ijp0cnVlLCJvcGFjaXR5Ijp7ImFsZXJ0cyI6MC44LCJsb2NhbCI6MC42LCJsb2NhbFN0YXRpb25zIjowLjgsIm5hdGlvbmFsIjowLjZ9fQ%3D%3D#/" target="_blank" rel="noopener">NWS radar centered on Albany KENX</a>, <a href="http://weather.cod.edu/satrad/nexrad/index.php?type=ENX-N0Q-0-6" target="_blank" rel="noopener">COD NEXRAD Albany ENX</a>, <a href="http://weather.cod.edu/satrad/" target="_blank" rel="noopener">COD satellite and radar</a>, <a href="http://www.iweathernet.com/interactive-radar" target="_blank" rel="noopener">iWeatherNet future radar</a>.</p>
-<p class="small" id="radar-note"></p>
 </section>
 
 <section class="now-sec">
 <h3>Power outages, New Hampshire and Vermont</h3>
 <div id="g-outage"></div>
-<p class="small">Sullivan NH and Windsor VT are outlined in blue.</p>
 </section>
 
 <section class="now-sec">
@@ -65,7 +60,6 @@
 <section class="now-sec">
 <h3>Lightning</h3>
 <div id="g-light"></div>
-<p class="small">Source: <a href="https://www.lightningmaps.org/" target="_blank" rel="noopener">LightningMaps.org</a>.</p>
 <p class="small">Lightning map: LightningMaps.org, CC BY-SA 4.0 / lightning data by Blitzortung.org and contributors.</p>
 </section>
 </div>
@@ -95,9 +89,6 @@
       { title: 'Current hazards, ' + WX.VIEW_NAMES[region], draw: WX.drawHazards, region: region, refresh: 300 }
     ]);
     WX.fillGrid(document.getElementById('g-radar'), WX.radarCards(view));
-    document.getElementById('radar-note').textContent = view === 'local'
-      ? 'Local: Albany, Burlington and Gray super-resolution base reflectivity (0.25 km x 0.5 degree), on a plain county map.'
-      : '';
     document.querySelector('.now-radar').classList.toggle('radar-three', view === 'local');
   });
   WX.fillGrid(document.getElementById('g-light'), [

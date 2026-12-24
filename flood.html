@@ -19,7 +19,6 @@
 </details>
 
 <h2>Flood</h2>
-<p class="lead">WPC Excessive Rainfall Outlook, one row per day.</p>
 <h3>Outline style</h3>
 <div id="g-ero"></div>
 <p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/qpf/excessive_rainfall_outlook_ero.php" target="_blank" rel="noopener">WPC Excessive Rainfall Outlook</a>.</p>
@@ -50,7 +49,7 @@
     }));
   });
   WX.fillGrid(document.getElementById('g-eroimg'), [1,2,3,4,5].map(function (d) {
-    return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook (WPC image)', src: IMG[d], refresh: 900 };
+    return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook', src: IMG[d], refresh: 900 };
   }));
 })();
 
