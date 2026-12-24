@@ -23,36 +23,37 @@ if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not avai
 
 $maxAge = 1800; /* 30 minutes; WPC updates the probabilities hourly */
 $path = wx_cache_path('ppp_' . $view . '_d' . $day . '_' . $prod . '.png');
-if (wx_fresh($path, $maxAge)) wx_serve($path, 'image/png', 'fresh');
 
-$lf = @fopen(wx_cache_path('ppp_' . $view . '_d' . $day . '_' . $prod . '.lock'), 'c');
-if ($lf) flock($lf, LOCK_EX);
-if (wx_fresh($path, $maxAge)) { flock($lf, LOCK_UN); wx_serve($path, 'image/png', 'fresh'); }
-
-@set_time_limit(120);
-$png = null;
-try {
-  $js = wx_fetch('https://www.wpc.ncep.noaa.gov/Prob_Precip/current_cycle_co.js', 15);
-  if ($js !== null && preg_match("/cycle\s*=\s*'(\d{10})'/", $js, $m)) {
-    $cycle = $m[1];
-    /* 24 h periods end at 00/06/12/18Z, so fhour = 24*day - (cycleHour mod 6). */
-    $fh = 24 * $day - (intval(substr($cycle, 8, 2)) % 6);
-    $url = 'https://www.wpc.ncep.noaa.gov/Prob_Precip/hourly-data/co/' . $cycle . '/geotiff/ppp_ndfd_co_' . $prod . '_' . $cycle . 'f' . sprintf('%03d', $fh) . '.geotiff';
-    $tif = wx_fetch($url, 60);
-    if ($tif !== null && strlen($tif) > 1000 && (substr($tif, 0, 2) === 'II' || substr($tif, 0, 2) === 'MM')) {
-      $png = wx_render_ppp($tif, $day, $prod, $PRODS[$prod], $view, $cycle);
-    }
-  }
-} catch (Exception $e) {
+function ppp_refresh($day, $prod, $label, $view, $path) {
+  @set_time_limit(120);
   $png = null;
+  try {
+    $js = wx_fetch('https://www.wpc.ncep.noaa.gov/Prob_Precip/current_cycle_co.js', 15);
+    if ($js !== null && preg_match("/cycle\s*=\s*'(\d{10})'/", $js, $m)) {
+      $cycle = $m[1];
+      /* 24 h periods end at 00/06/12/18Z, so fhour = 24*day - (cycleHour mod 6). */
+      $fh = 24 * $day - (intval(substr($cycle, 8, 2)) % 6);
+      $url = 'https://www.wpc.ncep.noaa.gov/Prob_Precip/hourly-data/co/' . $cycle . '/geotiff/ppp_ndfd_co_' . $prod . '_' . $cycle . 'f' . sprintf('%03d', $fh) . '.geotiff';
+      $tif = wx_fetch($url, 60);
+      if ($tif !== null && strlen($tif) > 1000 && (substr($tif, 0, 2) === 'II' || substr($tif, 0, 2) === 'MM')) {
+        $png = wx_render_ppp($tif, $day, $prod, $label, $view, $cycle);
+      }
+    }
+  } catch (Exception $e) {
+    $png = null;
+  }
+  if ($png !== null) wx_save($path, $png);
+  return $png !== null;
 }
-if ($png !== null) {
-  wx_save($path, $png);
-  if ($lf) flock($lf, LOCK_UN);
-  wx_serve($path, 'image/png', 'refreshed');
+
+/* A saved copy is always served right away; if it is older than 30 minutes it is refreshed after sending. */
+if (is_file($path) && filesize($path) > 0) {
+  $stale = !wx_fresh($path, $maxAge);
+  wx_serve_later($path, 'image/png', $stale ? 'stale-refreshing' : 'fresh');
+  if ($stale && wx_lock_refresh('ppp_' . $view . '_d' . $day . '_' . $prod)) ppp_refresh($day, $prod, $PRODS[$prod], $view, $path);
+  exit;
 }
-if ($lf) flock($lf, LOCK_UN);
-if (is_file($path) && filesize($path) > 0) wx_serve($path, 'image/png', 'stale');
+if (ppp_refresh($day, $prod, $PRODS[$prod], $view, $path)) wx_serve($path, 'image/png', 'refreshed');
 wx_fail('WPC probability map not available');
 
 /* ---------------- GeoTIFF reader (classic TIFF, little or big endian) ---------------- */
