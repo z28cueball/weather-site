@@ -127,6 +127,174 @@
     });
   };
 
+
+  /* ---------- colored current-hazards map (like the weather.gov front page) ----------
+     All active warnings, watches, advisories and statements, filled with the standard NWS hazard colors
+     and drawn in NWS priority order (https://www.weather.gov/help-map/). Zones/counties come from the
+     bundled boundary files; alerts with their own polygon (storm-based warnings) use that polygon. */
+  var HAZARD = {
+    'Tsunami Warning': { c: '#FD6347', p: 1 },
+    'Tornado Warning': { c: '#FF0000', p: 2 },
+    'Extreme Wind Warning': { c: '#FF8C00', p: 3 },
+    'Severe Thunderstorm Warning': { c: '#FFA500', p: 4 },
+    'Flash Flood Warning': { c: '#8B0000', p: 5 },
+    'Flash Flood Statement': { c: '#8B0000', p: 6 },
+    'Severe Weather Statement': { c: '#00FFFF', p: 7 },
+    'Shelter In Place Warning': { c: '#FA8072', p: 8 },
+    'Evacuation Immediate': { c: '#7FFF00', p: 9 },
+    'Civil Danger Warning': { c: '#FFB6C1', p: 10 },
+    'Nuclear Power Plant Warning': { c: '#4B0082', p: 11 },
+    'Radiological Hazard Warning': { c: '#4B0082', p: 12 },
+    'Hazardous Materials Warning': { c: '#4B0082', p: 13 },
+    'Fire Warning': { c: '#A0522D', p: 14 },
+    'Civil Emergency Message': { c: '#FFB6C1', p: 15 },
+    'Law Enforcement Warning': { c: '#C0C0C0', p: 16 },
+    'Storm Surge Warning': { c: '#B524F7', p: 17 },
+    'Hurricane Force Wind Warning': { c: '#CD5C5C', p: 18 },
+    'Hurricane Warning': { c: '#DC143C', p: 19 },
+    'Typhoon Warning': { c: '#DC143C', p: 20 },
+    'Special Marine Warning': { c: '#FFA500', p: 21 },
+    'Blizzard Warning': { c: '#FF4500', p: 22 },
+    'Snow Squall Warning': { c: '#C71585', p: 23 },
+    'Ice Storm Warning': { c: '#8B008B', p: 24 },
+    'Heavy Freezing Spray Warning': { c: '#00BFFF', p: 25 },
+    'Winter Storm Warning': { c: '#FF69B4', p: 26 },
+    'Lake Effect Snow Warning': { c: '#008B8B', p: 27 },
+    'Dust Storm Warning': { c: '#FFE4C4', p: 28 },
+    'Blowing Dust Warning': { c: '#FFE4C4', p: 29 },
+    'High Wind Warning': { c: '#DAA520', p: 30 },
+    'Tropical Storm Warning': { c: '#B22222', p: 31 },
+    'Storm Warning': { c: '#9400D3', p: 32 },
+    'Tsunami Advisory': { c: '#D2691E', p: 33 },
+    'Tsunami Watch': { c: '#FF00FF', p: 34 },
+    'Avalanche Warning': { c: '#1E90FF', p: 35 },
+    'Earthquake Warning': { c: '#8B4513', p: 36 },
+    'Volcano Warning': { c: '#2F4F4F', p: 37 },
+    'Ashfall Warning': { c: '#A9A9A9', p: 38 },
+    'Flood Warning': { c: '#00FF00', p: 39 },
+    'Coastal Flood Warning': { c: '#228B22', p: 40 },
+    'Lakeshore Flood Warning': { c: '#228B22', p: 41 },
+    'Ashfall Advisory': { c: '#696969', p: 42 },
+    'High Surf Warning': { c: '#228B22', p: 43 },
+    'Extreme Heat Warning': { c: '#C71585', p: 44 },
+    'Tornado Watch': { c: '#FFFF00', p: 45 },
+    'Severe Thunderstorm Watch': { c: '#DB7093', p: 46 },
+    'Flash Flood Watch': { c: '#2E8B57', p: 47 },
+    'Gale Warning': { c: '#DDA0DD', p: 48 },
+    'Flood Statement': { c: '#00FF00', p: 49 },
+    'Extreme Cold Warning': { c: '#0000FF', p: 50 },
+    'Freeze Warning': { c: '#483D8B', p: 51 },
+    'Red Flag Warning': { c: '#FF1493', p: 52 },
+    'Storm Surge Watch': { c: '#DB7FF7', p: 53 },
+    'Hurricane Watch': { c: '#FF00FF', p: 54 },
+    'Hurricane Force Wind Watch': { c: '#9932CC', p: 55 },
+    'Typhoon Watch': { c: '#FF00FF', p: 56 },
+    'Tropical Storm Watch': { c: '#F08080', p: 57 },
+    'Storm Watch': { c: '#FFE4B5', p: 58 },
+    'Tropical Cyclone Local Statement': { c: '#FFE4B5', p: 59 },
+    'Winter Weather Advisory': { c: '#7B68EE', p: 60 },
+    'Avalanche Advisory': { c: '#CD853F', p: 61 },
+    'Cold Weather Advisory': { c: '#AFEEEE', p: 62 },
+    'Heat Advisory': { c: '#FF7F50', p: 63 },
+    'Flood Advisory': { c: '#00FF7F', p: 64 },
+    'Coastal Flood Advisory': { c: '#7CFC00', p: 65 },
+    'Lakeshore Flood Advisory': { c: '#7CFC00', p: 66 },
+    'High Surf Advisory': { c: '#BA55D3', p: 67 },
+    'Dense Fog Advisory': { c: '#708090', p: 68 },
+    'Dense Smoke Advisory': { c: '#F0E68C', p: 69 },
+    'Small Craft Advisory': { c: '#D8BFD8', p: 70 },
+    'Brisk Wind Advisory': { c: '#D8BFD8', p: 71 },
+    'Hazardous Seas Warning': { c: '#D8BFD8', p: 72 },
+    'Dust Advisory': { c: '#BDB76B', p: 73 },
+    'Blowing Dust Advisory': { c: '#BDB76B', p: 74 },
+    'Lake Wind Advisory': { c: '#D2B48C', p: 75 },
+    'Wind Advisory': { c: '#D2B48C', p: 76 },
+    'Frost Advisory': { c: '#6495ED', p: 77 },
+    'Freezing Fog Advisory': { c: '#008080', p: 78 },
+    'Freezing Spray Advisory': { c: '#00BFFF', p: 79 },
+    'Low Water Advisory': { c: '#A52A2A', p: 80 },
+    'Local Area Emergency': { c: '#C0C0C0', p: 81 },
+    'Winter Storm Watch': { c: '#4682B4', p: 82 },
+    'Rip Current Statement': { c: '#40E0D0', p: 83 },
+    'Beach Hazards Statement': { c: '#40E0D0', p: 84 },
+    'Gale Watch': { c: '#FFC0CB', p: 85 },
+    'Avalanche Watch': { c: '#F4A460', p: 86 },
+    'Hazardous Seas Watch': { c: '#483D8B', p: 87 },
+    'Heavy Freezing Spray Watch': { c: '#BC8F8F', p: 88 },
+    'Flood Watch': { c: '#2E8B57', p: 89 },
+    'Coastal Flood Watch': { c: '#66CDAA', p: 90 },
+    'Lakeshore Flood Watch': { c: '#66CDAA', p: 91 },
+    'High Wind Watch': { c: '#B8860B', p: 92 },
+    'Extreme Heat Watch': { c: '#800000', p: 93 },
+    'Extreme Cold Watch': { c: '#5F9EA0', p: 94 },
+    'Freeze Watch': { c: '#00FFFF', p: 95 },
+    'Fire Weather Watch': { c: '#FFDEAD', p: 96 },
+    'Extreme Fire Danger': { c: '#E9967A', p: 97 },
+    '911 Telephone Outage': { c: '#C0C0C0', p: 98 },
+    'Coastal Flood Statement': { c: '#6B8E23', p: 99 },
+    'Lakeshore Flood Statement': { c: '#6B8E23', p: 100 },
+    'Special Weather Statement': { c: '#FFE4B5', p: 101 },
+    'Marine Weather Statement': { c: '#FFDAB9', p: 102 },
+    'Air Quality Alert': { c: '#808080', p: 103 },
+    'Air Stagnation Advisory': { c: '#808080', p: 104 },
+    'Hazardous Weather Outlook': { c: '#EEE8AA', p: 105 },
+    'Hydrologic Outlook': { c: '#90EE90', p: 106 },
+    'Short Term Forecast': { c: '#98FB98', p: 107 },
+    'Administrative Message': { c: '#C0C0C0', p: 108 },
+    'Test': { c: '#F0FFFF', p: 109 },
+    'Child Abduction Emergency': { c: '#FFFFFF', p: 110 },
+    'Blue Alert': { c: '#FFFFFF', p: 111 }
+  };
+  WX.HAZARD_COLORS = HAZARD;
+
+  WX.drawHazards = function (canvas, spec) {
+    var view = spec.region === 'conus' ? 'conus' : 'ne';
+    var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
+    var ctx = m.ctx;
+    ctx.fillStyle = '#d6e6f2'; ctx.fillRect(0, 0, m.w, m.h + m.top);
+    return WX.getAlerts().then(function (d) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
+      (window.WX_STATES ? WX_STATES.features : []).forEach(function (f) { WX.pathGeometry(m, f.geometry); ctx.fillStyle = '#ffffff'; ctx.fill('evenodd'); });
+      ctx.restore();
+      WX.drawBoundaries(m, { counties: m.counties, countyColor: '#c8c8c8', stateColor: '#c8c8c8', countyWidth: 0.5, stateWidth: 0.5 });
+      var items = [];
+      (d.features || []).forEach(function (f) {
+        var p = f.properties, hz = HAZARD[p.event];
+        if (!hz) return;
+        var gs = geomsForAlert(p).map(function (g) { return g.geom; });
+        if (f.geometry) gs = [f.geometry];
+        if (gs.length) items.push({ gs: gs, hz: hz, event: p.event });
+      });
+      /* lowest priority first, so the most important hazard is painted on top */
+      items.sort(function (a, b) { return b.hz.p - a.hz.p; });
+      ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
+      var seen = {};
+      items.forEach(function (it) {
+        seen[it.event] = it.hz;
+        it.gs.forEach(function (g) { WX.pathGeometry(m, g); ctx.fillStyle = it.hz.c; ctx.fill('evenodd'); });
+      });
+      ctx.restore();
+      WX.drawBoundaries(m, { counties: false, stateColor: '#404040', stateWidth: view === 'conus' ? 0.8 : 1.2 });
+      var upd = d.updated ? new Date(d.updated) : new Date();
+      WX.title(m, 'Current Hazards (' + (view === 'conus' ? 'Nationwide' : 'Northeast') + ')',
+        'Active NWS warnings, watches and advisories from api.weather.gov, updated ' + upd.toLocaleString() + '. NWS hazard colors.', '#000000', '#ffffff');
+      var legend = Object.keys(seen).sort(function (a, b) { return seen[a].p - seen[b].p; }).slice(0, 14).map(function (k) {
+        return { color: seen[k].c, label: k, textColor: '#000000' };
+      });
+      if (legend.length) {
+        /* legend on a white panel so it stays readable over filled areas */
+        var fs = Math.max(11, Math.round(m.w / 70)), lw = 0;
+        ctx.font = fs + 'px sans-serif';
+        legend.forEach(function (it) { lw = Math.max(lw, ctx.measureText(it.label).width); });
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillRect(6, m.top + 6, lw + fs * 1.4 + 20, legend.length * (fs + 6) + 8);
+        WX.legend(m, legend, 10, 10);
+      } else {
+        ctx.fillStyle = '#000000'; ctx.font = '16px sans-serif'; ctx.fillText('No active hazards.', 10, m.top + 26);
+      }
+    });
+  };
+
   /* ---------- outline-style risk areas ---------- */
   var SPC_COLORS = { TSTM: '#55BB55', MRGL: '#66A366', SLGT: '#FFE066', ENH: '#FFA366', MDT: '#FF6666', HIGH: '#FF66FF' };
   var ERO_COLORS = { MRGL: '#66A366', SLGT: '#FFE066', MDT: '#FF6666', HIGH: '#FF66FF' };

@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html">Overview</a> <a href="now.html" class="here">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html" class="here">Now</a> <a href="outlooks.html">Outlooks</a> <a href="severe.html">Severe</a> <a href="winter.html">Winter</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a></nav>
 </header>
 <main>
 
@@ -19,23 +19,56 @@
 </details>
 
 <h2>Now</h2>
-<p class="lead">Watches, warnings and advisories, radar, lightning. Click a thumbnail to enlarge; X or Esc closes.</p>
-<h3>Watches, warnings and advisories (old wwa.gif style, drawn live in the browser)</h3>
-<div id="g-wwa" class="map-wide"></div>
-<p class="small">Source: <a href="https://www.spc.noaa.gov/products/wwa/" target="_blank" rel="noopener">SPC watch/warning/advisory map</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a>. Data from api.weather.gov (opens in a new tab).</p>
-<p class="small">Outlines only, as on the old SPC wwa.gif: severe thunderstorm blue, tornado red, flood and flash flood green, winter yellow for advisories, white for watches, pink for warnings. Severe thunderstorm and tornado warnings also get a diamond in each warned county. Other alert types are not shown.</p>
-<h3>Power outages, New Hampshire and Vermont</h3>
-<div class="outage-cols"><div id="g-outage"></div><div id="outage-info">Loading outage data...</div></div>
-<p class="small">Sources: <a href="https://vtoutages.org/" target="_blank" rel="noopener">Vermont Outages</a>, <a href="https://outagemap.eversource.com/external/default.html" target="_blank" rel="noopener">Eversource outage map</a>, <a href="https://nhec.outagemap.coop/" target="_blank" rel="noopener">NH Electric Co-op outage map</a>. Also: <a href="https://new-hampshire.libertyutilities.com/charlestown/residential/emergencies/electrical/outage-center.html" target="_blank" rel="noopener">Liberty Utilities NH outage center</a>, <a href="https://greenmountainpower.com/outages/" target="_blank" rel="noopener">Green Mountain Power</a>, <a href="https://vermontelectric.outagemap.coop/" target="_blank" rel="noopener">Vermont Electric Co-op</a>, <a href="https://poweroutage.us/" target="_blank" rel="noopener">poweroutage.us</a> (opens in a new tab).</p>
-<p class="small">Drawn from the outage data by php/outages.php, refreshed when the page is opened (at most every 15 minutes). Sullivan NH and Windsor VT are outlined in blue.</p>
+<p class="lead">Watches, warnings and advisories, current hazards, radar, power outages and lightning. Click a thumbnail to enlarge; X or Esc closes.</p>
 
+<div class="now-grid">
+<section class="now-sec">
+<h3>Watches, warnings and advisories (old wwa.gif style, drawn live in the browser)</h3>
+<div id="g-wwa"></div>
+<p class="small">Source: <a href="https://www.spc.noaa.gov/products/wwa/" target="_blank" rel="noopener">SPC watch/warning/advisory map</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a>, <a href="http://www.spc.noaa.gov/products/wwa/wwa.gif" target="_blank" rel="noopener">SPC wwa.gif</a>. Data from api.weather.gov (opens in a new tab).</p>
+<p class="small">Outlines only, as on the old SPC wwa.gif: severe thunderstorm blue, tornado red, flood and flash flood green, winter yellow for advisories, white for watches, pink for warnings. Severe thunderstorm and tornado warnings also get a diamond in each warned county. Other alert types are not shown.</p>
+</section>
+
+<section class="now-sec">
+<h3>Current hazards (NWS hazard colors, filled)</h3>
+<div id="g-hazards"></div>
+<p class="small">Source: <a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a>. All active warnings, watches, advisories and statements, drawn from api.weather.gov with the <a href="https://www.weather.gov/help-map/" target="_blank" rel="noopener">NWS hazard colors</a> (opens in a new tab).</p>
+</section>
+
+<section class="now-sec now-radar">
 <h3>Radar</h3>
 <div id="g-radar"></div>
-<p class="small">Source: <a href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar</a>, <a href="https://weather.cod.edu/satrad/nexrad/" target="_blank" rel="noopener">COD NEXRAD Albany</a> (opens in a new tab).</p>
+<p class="small">Source: <a href="https://radar.weather.gov/" target="_blank" rel="noopener">NWS radar</a>, <a href="https://mesonet.agron.iastate.edu/GIS/ridge.phtml" target="_blank" rel="noopener">Iowa Environmental Mesonet NEXRAD</a>. More: <a href="https://radar.weather.gov/?settings=v1_eyJhZ2VuZGEiOnsiaWQiOiJsb2NhbCIsImNlbnRlciI6Wy03My4xNCw0My4yMzRdLCJ6b29tIjo4LCJmaWx0ZXIiOiJXU1ItODhEIiwibGF5ZXIiOiJicmVmX3JhdyIsInN0YXRpb24iOiJLRU5YIiwidHJhbnNwYXJlbnQiOnRydWUsImFsZXJ0c092ZXJsYXkiOnRydWUsInN0YXRpb25JY29uc092ZXJsYXkiOnRydWV9LCJhbmltYXRpbmciOmZhbHNlLCJiYXNlIjoic3RhbmRhcmQiLCJjb3VudHkiOmZhbHNlLCJjd2EiOmZhbHNlLCJzdGF0ZSI6ZmFsc2UsIm1lbnUiOnRydWUsInNob3J0RnVzZWRPbmx5Ijp0cnVlLCJvcGFjaXR5Ijp7ImFsZXJ0cyI6MC44LCJsb2NhbCI6MC42LCJsb2NhbFN0YXRpb25zIjowLjgsIm5hdGlvbmFsIjowLjZ9fQ%3D%3D#/" target="_blank" rel="noopener">NWS radar centered on Albany KENX</a>, <a href="http://weather.cod.edu/satrad/nexrad/index.php?type=ENX-N0Q-0-6" target="_blank" rel="noopener">COD NEXRAD Albany ENX</a>, <a href="http://weather.cod.edu/satrad/" target="_blank" rel="noopener">COD satellite and radar</a>, <a href="http://www.iweathernet.com/interactive-radar" target="_blank" rel="noopener">iWeatherNet future radar</a> (opens in a new tab).</p>
+<p class="small" id="radar-note"></p>
+</section>
+
+<section class="now-sec">
+<h3>Power outages, New Hampshire and Vermont</h3>
+<div id="g-outage"></div>
+<p class="small">Drawn from the outage data by php/outages.php, refreshed when the page is opened (at most every 15 minutes). Sullivan NH and Windsor VT are outlined in blue.</p>
+</section>
+
+<section class="now-sec">
+<h3>Power Outage - additional info</h3>
+<div id="outage-info">Loading outage data...</div>
+<ul class="links">
+<li><a href="https://vtoutages.org/" target="_blank" rel="noopener">Vermont Outages</a></li>
+<li><a href="https://outagemap.eversource.com/external/default.html" target="_blank" rel="noopener">Eversource outage map</a></li>
+<li><a href="https://nhec.outagemap.coop/" target="_blank" rel="noopener">NH Electric Co-op outage map</a></li>
+<li><a href="https://new-hampshire.libertyutilities.com/charlestown/residential/emergencies/electrical/outage-center.html" target="_blank" rel="noopener">Liberty Utilities NH outage center</a></li>
+<li><a href="https://greenmountainpower.com/outages/" target="_blank" rel="noopener">Green Mountain Power</a></li>
+<li><a href="https://vermontelectric.outagemap.coop/" target="_blank" rel="noopener">Vermont Electric Co-op</a></li>
+<li><a href="https://poweroutage.us/" target="_blank" rel="noopener">poweroutage.us</a></li>
+</ul>
+</section>
+
+<section class="now-sec">
 <h3>Lightning</h3>
 <div id="g-light"></div>
 <p class="small">Source: <a href="https://www.lightningmaps.org/" target="_blank" rel="noopener">LightningMaps.org</a> (opens in a new tab).</p>
-<p class="small">Lightning map: LightningMaps.org, CC BY-SA 4.0 / lightning data by Blitzortung.org and contributors. Shown as their static image; their terms do not allow embedding the real-time map in a frame.</p>
+<p class="small">Lightning map: LightningMaps.org, CC BY-SA 4.0 / lightning data by Blitzortung.org and contributors. Shown as their static image, loaded through robnoll.com.</p>
+</section>
+</div>
 
 </main>
 <script src="data/states.js"></script>
@@ -44,6 +77,7 @@
 <script src="js/site.js"></script>
 <script src="data/ero.js"></script>
 <script src="js/maps.js"></script>
+<script src="js/radar.js"></script>
 <script src="js/status.js"></script>
 <script src="data/outages.js"></script>
 <script src="js/outages.js"></script>
@@ -51,24 +85,23 @@
 
 (function () {
   var WX = window.WX;
-  /* Follows the sitewide map view toggle in the header. All three views exist for the wwa map. */
+  /* Follows the sitewide map view toggle in the header. Local shows the Northeast view, except radar. */
   WX.onView(function (view) {
+    var region = view === 'conus' ? 'conus' : 'ne';
     WX.fillGrid(document.getElementById('g-wwa'), [
-      { title: 'Watches, warnings & advisories, ' + WX.VIEW_NAMES[view] + ' (live)', draw: WX.drawWWA, region: view, refresh: 300 }
+      { title: 'Watches, warnings & advisories, ' + WX.VIEW_NAMES[region] + ' (live)', draw: WX.drawWWA, region: region, refresh: 300 }
     ]);
-    /* Radar: Local shows the Albany KENX images only; Northeast adds the Northeast images; Nationwide adds CONUS. */
-    var radar = [
-      { title: 'Albany KENX (NWS)', src: 'https://radar.weather.gov/ridge/standard/KENX_0.gif', refresh: 300 },
-      { title: 'Albany KENX loop (NWS)', src: 'https://radar.weather.gov/ridge/standard/KENX_loop.gif', refresh: 300 },
-      { title: 'Albany ENX, COD (black background, county lines)', cod: 'ENX-N0Q-0-6-100-usa-rad', refresh: 300 }
-    ];
-    if (view === 'ne') radar.push({ title: 'Northeast radar (NWS)', src: 'https://radar.weather.gov/ridge/standard/NORTHEAST_0.gif', refresh: 300 },
-                                  { title: 'Northeast radar loop (NWS)', src: 'https://radar.weather.gov/ridge/standard/NORTHEAST_loop.gif', refresh: 300 });
-    if (view === 'conus') radar.push({ title: 'CONUS radar (NWS)', src: 'https://radar.weather.gov/ridge/standard/CONUS_0.gif', refresh: 300 });
-    WX.fillGrid(document.getElementById('g-radar'), radar);
+    WX.fillGrid(document.getElementById('g-hazards'), [
+      { title: 'Current hazards, ' + WX.VIEW_NAMES[region], draw: WX.drawHazards, region: region, refresh: 300 }
+    ]);
+    WX.fillGrid(document.getElementById('g-radar'), WX.radarCards(view));
+    document.getElementById('radar-note').textContent = view === 'local'
+      ? 'Local: Albany, Burlington and Gray super-resolution base reflectivity (0.25 km x 0.5 degree), on a plain county map.'
+      : '';
+    document.querySelector('.now-radar').classList.toggle('radar-three', view === 'local');
   });
   WX.fillGrid(document.getElementById('g-light'), [
-    { title: 'Lightning, USA (LightningMaps.org / Blitzortung)', src: 'https://images.lightningmaps.org/blitzortung/america/index.php?map=usa', refresh: 300 }
+    { title: 'Lightning, USA (LightningMaps.org / Blitzortung)', src: 'php/lightning.php', fallback: 'https://images.lightningmaps.org/blitzortung/america/index.php?map=usa', refresh: 300 }
   ]);
 })();
 

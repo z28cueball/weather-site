@@ -51,6 +51,37 @@ function wx_serve($path, $type, $state) {
   exit;
 }
 
+/* Send $path, then let the script keep running after the browser has the file
+   (used to refresh a stale cached image in the background). */
+function wx_serve_later($path, $type, $state) {
+  header('Content-Type: ' . $type);
+  header('Cache-Control: no-cache');
+  header('X-WX-Cache: ' . $state);
+  header('X-WX-Cache-Time: ' . gmdate('c', filemtime($path)));
+  header('Content-Length: ' . filesize($path));
+  header('Connection: close');
+  readfile($path);
+  while (ob_get_level() > 0) @ob_end_flush();
+  @flush();
+  if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+  elseif (function_exists('litespeed_finish_request')) @litespeed_finish_request();
+  ignore_user_abort(true);
+}
+
+/* True if this request may refresh $name now (no other refresh of it started in the last 2 minutes). */
+function wx_lock_refresh($name) {
+  $lk = wx_cache_path($name . '.refresh');
+  $lf = @fopen($lk, 'c+');
+  if (!$lf) return true;
+  if (!flock($lf, LOCK_EX)) return false;
+  $last = intval(trim(stream_get_contents($lf)));
+  $ok = (time() - $last) > 120;
+  if ($ok) { ftruncate($lf, 0); rewind($lf); fwrite($lf, strval(time())); fflush($lf); }
+  flock($lf, LOCK_UN);
+  fclose($lf);
+  return $ok;
+}
+
 function wx_fail($msg) {
   http_response_code(503);
   header('Content-Type: text/plain');
