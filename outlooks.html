@@ -43,16 +43,28 @@
 
 (function () {
   var WX = window.WX;
-  var OFFICES = [['gyx', 'GYX (Gray ME)'], ['btv', 'BTV (Burlington VT)']];
+  var OFFICES = [['btv', 'BTV (Burlington VT)'], ['gyx', 'GYX (Gray ME)']]; /* BTV (Vermont) on the left, GYX (NH) on the right */
   var TYPES = ['Severe Thunderstorm', 'Tornado', 'Lightning', 'Excessive Rainfall', 'Wind', 'Fog', 'Extreme Cold', 'Winter Storm'];
   var cache = {};
   var info = document.getElementById('ghwo-info');
   var grid = document.getElementById('g-ghwo');
 
   function periodNum(k) { return parseInt(k.replace('period', ''), 10); }
-  function shortDate(s) {
-    var m = /^\w+,\s+(\w+)\s+(\d+)/.exec(s || '');
-    return m ? m[1].slice(0, 3) + ' ' + m[2] : '';
+  /* Product date "Thursday, December 24, 2026" -> "Thursday, Dec 24". */
+  function dayDate(s) {
+    var m = /^(\w+),\s+(\w+)\s+(\d+)/.exec(s || '');
+    return m ? m[1] + ', ' + m[2].slice(0, 3) + ' ' + m[3] : '';
+  }
+  /* Fallback when the product has no date: today in America/New_York, plus n - 2 days
+     (periods 1 and 2 are both the current day: overnight, then daytime). */
+  function nyDate(n) {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' })
+      .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+    var d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day + Math.max(n - 2, 0), 12));
+    var wd = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()];
+    var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+    return wd + ', ' + mon + ' ' + d.getUTCDate();
   }
   function load(office) {
     if (!cache[office]) cache[office] = WX.fetchJSON('https://www.weather.gov/source/' + office + '/ghwo/chicklet.json');
@@ -79,8 +91,8 @@
         if (path) items.push({ title: type + ' Risk, Day ' + n + ' (' + o[1] + ')', src: 'https://www.weather.gov' + path, refresh: 1800 });
         else items.push({ title: type + ' Risk, Day ' + n + ' (' + o[1] + ')', placeholder: 'Not issued by this office for this day.' });
       });
-      var d = shortDate(days[n]);
-      return { label: 'Day ' + n + (d ? ' ' + d : ''), items: items };
+      var d = dayDate(days[n]) || nyDate(n);
+      return { label: 'Day ' + n + ' (' + d + ')', items: items };
     });
     if (!rows.length) { grid.textContent = 'No ' + type + ' outlook days found.'; info.textContent = ''; return; }
     WX.fillGrid(grid, rows);
