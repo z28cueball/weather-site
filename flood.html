@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html" class="here">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="outlooks.html">Outlooks</a> <a href="severe.html">Severe</a> <a href="winter.html">Winter</a> <a href="flood.html" class="here">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a></nav>
 </header>
 <main>
 
@@ -43,12 +43,11 @@
 (function () {
   var WX = window.WX;
   var IMG = { 1: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', 2: 'https://www.wpc.ncep.noaa.gov/qpf/98ewbg.gif', 3: 'https://www.wpc.ncep.noaa.gov/qpf/99ewbg.gif', 4: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d4wbg.gif', 5: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d5wbg.gif' };
-  /* Follows the sitewide map view toggle. Only Northeast and Nationwide versions exist; Local shows Northeast. */
+  /* Follows the sitewide map view toggle. Local shows the Northeast version. */
   WX.onView(function (view) {
     var region = WX.viewFor(view, ['ne', 'conus']);
-    var note = WX.viewNote(view, region);
     WX.fillGrid(document.getElementById('g-ero'), [1,2,3,4,5].map(function (d) {
-      return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines' + note, draw: WX.drawERO, day: d, region: region };
+      return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines', draw: WX.drawERO, day: d, region: region };
     }));
   });
   WX.fillGrid(document.getElementById('g-eroimg'), [1,2,3,4,5].map(function (d) {

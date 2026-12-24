@@ -78,3 +78,21 @@ details.status-details > summary h2::after { content: ' (click to hide)'; font-w
 details.status-details:not([open]) > summary h2::after { content: ' (click to show)'; }
 
 .tag.tag-wwa { background: #000; border-color: #000; font-weight: bold; }
+
+/* Sticky header: page links and map view toggle stay at the top; the status box scrolls away. */
+header.top { position: sticky; top: 0; z-index: 50; background: #fff; }
+
+/* Now page: every card the same size. */
+.now-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 14px; align-items: start; }
+.now-grid .grid { grid-template-columns: 1fr; }
+.now-sec.now-radar.radar-three { grid-column: 1 / -1; }
+.now-sec.now-radar.radar-three .grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.now-sec h3 { margin-top: 8px; }
+.thumb-choices { display: flex; margin: 0; padding: 4px 6px; border-top: 1px solid #ccc; background: #f4f4f4; cursor: default; }
+.thumb-choices button { padding: 2px 10px; font-size: 13px; }
+.link-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin: 6px 0 10px 0; }
+.link-card { display: block; border: 1px solid #888; background: #fafafa; padding: 12px 14px; color: #000; text-decoration: none; }
+.link-card b { display: block; color: #003399; margin-bottom: 4px; }
+.link-card span { font-size: 13px; color: #333; }
+.link-card:hover { background: #eef3fb; }
+pre.text-product { max-height: none; overflow: visible; }

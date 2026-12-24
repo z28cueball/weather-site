@@ -52,14 +52,9 @@
         .catch(function () { cb(null); });
     } else if (spec.ppp) {
       pppUrl(spec.ppp, cb);
-    } else if (spec.fallback && spec.src && spec.src.indexOf('php/') === 0 && window.location.protocol !== 'file:') {
-      /* PHP map: use it only if the server really returns an image; otherwise the snapshot. */
-      fetch(spec.src, { method: 'HEAD', cache: 'no-store' }).then(function (r) {
-        var ct = r.headers.get('content-type') || '';
-        cb(r.ok && ct.indexOf('image/') === 0 ? spec.src : spec.fallback);
-      }).catch(function () { cb(spec.fallback); });
     } else {
-      cb(spec.src);
+      /* PHP maps fall back to the snapshot through img.onerror if the server does not return an image. */
+      cb(spec.fallback && spec.src && spec.src.indexOf('php/') === 0 && window.location.protocol === 'file:' ? spec.fallback : spec.src);
     }
   }
 
@@ -119,34 +114,89 @@
       holder.querySelector('.ph-text').textContent = spec.placeholder;
       return fig;
     }
-    var img = null, canvas = null;
+    var img = null, canvas = null, current = spec;
     function fail(msg) {
       holder.innerHTML = '<div class="ph-label">Not available</div><div class="ph-text"></div>';
       holder.querySelector('.ph-text').textContent = msg || 'The image did not load.';
     }
-    if (spec.draw) {
-      canvas = document.createElement('canvas');
-      holder.appendChild(canvas);
-      Promise.resolve(spec.draw(canvas, spec)).catch(function (e) { fail(String(e && e.message || e)); });
-    } else {
+    function clearTimers() {
+      (holder._wxTimers || []).forEach(function (t) { clearInterval(t); clearTimeout(t); });
+      holder._wxTimers = [];
+    }
+    function addTimer(t) { (holder._wxTimers = holder._wxTimers || []).push(t); }
+    fig._wxStop = clearTimers;
+    /* Show one source spec (the card itself, or one of its choices) in the image area. */
+    function show(sp) {
+      clearTimers();
+      current = sp;
+      holder.innerHTML = '';
+      img = null; canvas = null;
+      if (sp.draw) {
+        canvas = document.createElement('canvas');
+        holder.appendChild(canvas);
+        Promise.resolve(sp.draw(canvas, sp)).catch(function (e) { fail(String(e && e.message || e)); });
+        if (sp.refresh) addTimer(setInterval(function () { Promise.resolve(sp.draw(canvas, sp)).catch(function () {}); }, sp.refresh * 1000));
+        return;
+      }
       img = document.createElement('img');
-      img.alt = spec.title || '';
+      img.alt = sp.title || spec.title || '';
       img.loading = 'lazy';
+      var myImg = img;
       holder.appendChild(img);
-      resolveSrc(spec, function (u) {
-        if (!u) { fail('Could not find the current image address.'); return; }
-        if (spec.fallback && window.location.protocol === 'file:') { u = spec.fallback; spec.fallback = null; img.dataset.fellBack = '1'; }
-        img.onerror = function () {
-          if (spec.fallback && !img.dataset.fellBack) { img.dataset.fellBack = '1'; img.src = spec.fallback; return; }
-          fail('The source did not return an image.');
-        };
-        img.src = spec.nobust ? u : bust(u);
+      function load(first) {
+        resolveSrc(sp, function (u) {
+          if (myImg !== img) return;
+          if (!u) { fail('Could not find the current image address.'); return; }
+          if (sp.fallback && window.location.protocol === 'file:') u = sp.fallback;
+          myImg.onerror = function () {
+            if (sp.fallback && myImg.dataset.fellBack !== '1') { myImg.dataset.fellBack = '1'; myImg.src = sp.fallback; return; }
+            fail('The source did not return an image.');
+          };
+          myImg.src = (sp.nobust && first) ? u : (sp.nobust ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now() : bust(u));
+        });
+      }
+      load(true);
+      if (sp.refresh) addTimer(setInterval(function () { load(false); }, sp.refresh * 1000));
+    }
+    show(spec);
+
+    /* Choices at the bottom of a card, e.g. radar Current / Loop. The choice is remembered per card key. */
+    if (spec.choices && spec.choices.length) {
+      var bar = document.createElement('div');
+      bar.className = 'thumb-choices region-switch';
+      bar.setAttribute('role', 'group');
+      var key = 'wxchoice-' + (spec.choiceKey || spec.title || '');
+      var pick = 0;
+      try { var saved = localStorage.getItem(key); spec.choices.forEach(function (c, i) { if (c.label === saved) pick = i; }); } catch (e) {}
+      spec.choices.forEach(function (c, i) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = c.label;
+        if (i === pick) b.className = 'on';
+        b.setAttribute('aria-pressed', i === pick ? 'true' : 'false');
+        function choose(e) {
+          if (e) e.stopPropagation();
+          Array.prototype.forEach.call(bar.children, function (x) { x.className = ''; x.setAttribute('aria-pressed', 'false'); });
+          b.className = 'on'; b.setAttribute('aria-pressed', 'true');
+          try { localStorage.setItem(key, c.label); } catch (er) {}
+          var sp = {};
+          Object.keys(spec).forEach(function (k) { if (k !== 'choices') sp[k] = spec[k]; });
+          Object.keys(c).forEach(function (k) { if (k !== 'label') sp[k] = c[k]; });
+          if (c.src && !c.draw) { delete sp.draw; }
+          show(sp);
+        }
+        b.addEventListener('click', choose);
+        b.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
+        bar.appendChild(b);
       });
+      fig.appendChild(bar);
+      if (pick !== 0) bar.children[pick].click();
     }
     fig.tabIndex = 0;
     fig.setAttribute('role', 'button');
     function expand() {
-      if (spec.href) { window.open(spec.href, '_blank', 'noopener'); return; }
+      if (spec.href && !(current && current.href)) { window.open(spec.href, '_blank', 'noopener'); return; }
+      if (current && current.href) { window.open(current.href, '_blank', 'noopener'); return; }
       if (canvas) {
         var bigc = document.createElement('img');
         bigc.alt = spec.title || '';
@@ -162,18 +212,13 @@
     }
     fig.addEventListener('click', expand);
     fig.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); expand(); } });
-    if (spec.refresh) {
-      setInterval(function () {
-        if (img) resolveSrc(spec, function (u) { if (u) img.src = bust(u); });
-        if (canvas && spec.draw) Promise.resolve(spec.draw(canvas, spec)).catch(function () {});
-      }, spec.refresh * 1000);
-    }
     return fig;
   }
   WX.makeThumb = makeThumb;
 
   /* Fill a container. rows = [{label, items:[spec,...]}, ...] or items = [spec,...] */
   WX.fillGrid = function (el, rows) {
+    Array.prototype.forEach.call(el.querySelectorAll('figure.thumb'), function (f) { if (f._wxStop) f._wxStop(); });
     el.innerHTML = '';
     if (Array.isArray(rows) && rows.length && rows[0].items) {
       rows.forEach(function (r) {

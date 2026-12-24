@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html" class="here">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="outlooks.html">Outlooks</a> <a href="severe.html" class="here">Severe</a> <a href="winter.html">Winter</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a></nav>
 </header>
 <main>
 
@@ -19,6 +19,13 @@
 </details>
 
 <h2>Severe</h2>
+<h3>Current hazards (NWS hazard colors, filled)</h3>
+<div id="g-hazards"></div>
+<p class="small">Source: <a href="https://www.weather.gov/" target="_blank" rel="noopener">weather.gov</a>, <a href="https://www.weather.gov/alerts" target="_blank" rel="noopener">NWS alerts</a> (opens in a new tab).</p>
+
+<h3>SPC mesoscale discussions and current watches</h3>
+<div id="g-md"></div>
+<p class="small">Click a map to open the SPC page with the discussions or watches. Source: <a href="https://www.spc.noaa.gov/products/md/" target="_blank" rel="noopener">SPC mesoscale discussions</a>, <a href="https://www.spc.noaa.gov/products/watch/" target="_blank" rel="noopener">SPC watches</a> (opens in a new tab).</p>
 <p class="lead">SPC convective outlooks, one row per day, drawn as colored outlines (live data).</p>
 <div id="g-spc"></div>
 <p class="small">Source: <a href="https://www.spc.noaa.gov/products/outlook/" target="_blank" rel="noopener">SPC convective outlooks</a> (opens in a new tab).</p>
@@ -28,6 +35,7 @@
 <h3>SPC storm reports today</h3>
 <div id="g-reports"></div>
 <p class="small">Source: <a href="https://www.spc.noaa.gov/climo/reports/today.html" target="_blank" rel="noopener">SPC storm reports</a> (opens in a new tab).</p>
+<p class="small">More: <a href="https://www.spc.noaa.gov/products/" target="_blank" rel="noopener">SPC products</a>, <a href="https://www.weather.gov/gyx/EMhome" target="_blank" rel="noopener">GYX emergency manager briefing page</a>, <a href="https://www.weather.gov/btv/EMBriefing" target="_blank" rel="noopener">BTV emergency manager briefing page</a> (opens in a new tab).</p>
 
 </main>
 <script src="data/states.js"></script>
@@ -41,14 +49,23 @@
 
 (function () {
   var WX = window.WX;
-  /* Follows the sitewide map view toggle. Only Northeast and Nationwide versions exist; Local shows Northeast. */
+  /* Follows the sitewide map view toggle. Local shows the Northeast version. */
   WX.onView(function (view) {
     var region = WX.viewFor(view, ['ne', 'conus']);
-    var note = WX.viewNote(view, region);
     WX.fillGrid(document.getElementById('g-spc'), [1,2,3].map(function (d) {
-      return { title: 'SPC Day ' + d + ' categorical outlook, outlines' + note, draw: WX.drawSPC, day: d, region: region };
+      return { title: 'SPC Day ' + d + ' categorical outlook, outlines', draw: WX.drawSPC, day: d, region: region };
     }));
   });
+  WX.onView(function (view) {
+    var region = view === 'conus' ? 'conus' : 'ne';
+    WX.fillGrid(document.getElementById('g-hazards'), [
+      { title: 'Current hazards, ' + WX.VIEW_NAMES[region], draw: WX.drawHazards, region: region, refresh: 300 }
+    ]);
+  });
+  WX.fillGrid(document.getElementById('g-md'), [
+    { title: 'SPC mesoscale discussions (click for the discussions)', src: 'https://www.spc.noaa.gov/products/md/validmd.png', href: 'https://www.spc.noaa.gov/products/md/', refresh: 300 },
+    { title: 'SPC current watches (click for the watches)', src: 'https://www.spc.noaa.gov/products/watch/validww.png', href: 'https://www.spc.noaa.gov/products/watch/', refresh: 300 }
+  ]);
   WX.fillGrid(document.getElementById('g-spcimg'), [1,2,3].map(function (d) {
     return { title: 'SPC Day ' + d + ' outlook (SPC image)', src: 'https://www.spc.noaa.gov/products/outlook/day' + d + 'otlk.png', refresh: 900 };
   }));

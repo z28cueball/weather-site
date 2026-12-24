@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html" class="here">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="outlooks.html">Outlooks</a> <a href="severe.html">Severe</a> <a href="winter.html" class="here">Winter</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a></nav>
 </header>
 <main>
 
@@ -31,7 +31,7 @@
 <p class="small">Source: <a href="https://www.weather.gov/gyx/winter" target="_blank" rel="noopener">GYX winter weather</a>, <a href="https://www.weather.gov/btv/winter" target="_blank" rel="noopener">BTV winter weather</a> (opens in a new tab).</p>
 <h3>WPC Winter Storm Severity Index and experimental Winter Storm Outlook (live WPC images)</h3>
 <div id="g-wssi"></div>
-<p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/wwd/wssi/wssi.php" target="_blank" rel="noopener">WPC Winter Storm Severity Index</a>, <a href="https://www.wpc.ncep.noaa.gov/wwd/wso/" target="_blank" rel="noopener">WPC Winter Storm Outlook</a> (opens in a new tab).</p>
+<p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/wwd/wssi/wssi.php" target="_blank" rel="noopener">WPC Winter Storm Severity Index</a>, <a href="https://www.wpc.ncep.noaa.gov/wwd/wso/" target="_blank" rel="noopener">WPC Winter Storm Outlook</a>, <a href="https://www.wpc.ncep.noaa.gov/wwd/wssi/wssi.php?id=GYX" target="_blank" rel="noopener">WPC Winter Storm Severity Index, GYX area</a> (opens in a new tab).</p>
 
 </main>
 <script src="data/states.js"></script>
@@ -46,13 +46,12 @@
 (function () {
   var WX = window.WX;
   var P = [['pw24ige4p00','4p00','prob_sn','4" snow or more'], ['pw24ige8p00','8p00','prob_sn','8" snow or more'], ['pw24ige12p0','12p0','prob_sn','12" snow or more'], ['pz24ige0p25','0p25','prob_ice','0.25" ice or more']];
-  /* Follows the sitewide map view toggle. Only Northeast and Nationwide versions exist; Local shows Northeast. */
+  /* Follows the sitewide map view toggle. Local shows the Northeast version. */
   WX.onView(function (view) {
     var region = WX.viewFor(view, ['ne', 'conus']);
-    var note = WX.viewNote(view, region);
     var rows = [1,2,3].map(function (d) {
       return { label: 'Day ' + d, items: P.map(function (p) {
-        return { title: 'Day ' + d + ': ' + p[3] + note, src: 'php/ppp.php?day=' + d + '&prod=' + p[0] + '&view=' + region, fallback: 'img/ppp_' + region + '_d' + d + '_' + p[0] + '.png', nobust: true };
+        return { title: 'Day ' + d + ': ' + p[3], src: 'php/ppp.php?day=' + d + '&prod=' + p[0] + '&view=' + region, fallback: 'img/ppp_' + region + '_d' + d + '_' + p[0] + '.png', nobust: true };
       }) };
     });
     WX.fillGrid(document.getElementById('g-bands'), rows);
@@ -60,7 +59,7 @@
       return { label: 'Day ' + d, items: P.map(function (p) {
         var ppp = { day: d, product: p[1], ptype: p[2] };
         if (region === 'ne') ppp.office = 'GYX';
-        return { title: 'Day ' + d + ': ' + p[3] + ' (WPC' + (region === 'ne' ? ', GYX area' : '') + ')' + note, ppp: ppp };
+        return { title: 'Day ' + d + ': ' + p[3] + ' (WPC' + (region === 'ne' ? ', GYX area' : '') + ')', ppp: ppp };
       }) };
     });
     WX.fillGrid(document.getElementById('g-ppp'), rows2);
@@ -71,11 +70,15 @@
     { title: 'BTV storm total snow', src: 'https://www.weather.gov/images/btv/winter/StormTotalSnow.jpg' },
     { title: 'BTV storm total ice', src: 'https://www.weather.gov/images/btv/winter/StormTotalIce.jpg' }
   ]);
-  WX.fillGrid(document.getElementById('g-wssi'), [
-    { title: 'WSSI maximum overall impact (CONUS)', src: 'https://www.wpc.ncep.noaa.gov/wwd/wssi/images/web_CONUS_WSSI_Maximum_Overall.png' },
-    { title: 'WSO Day 1 snow (experimental)', src: 'https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_sn_d1.png' },
-    { title: 'WSO Day 1 ice (experimental)', src: 'https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_ice_d1.png' }
-  ]);
+  var wssi = [], wso = [];
+  [1,2,3].forEach(function (d) {
+    wssi.push({ title: 'WSSI Day ' + d + ' overall winter storm impacts', src: 'https://www.wpc.ncep.noaa.gov/wwd/wssi/images/WSSI_OVERALL_Day' + d + '_CONUS_Day' + d + '.png', refresh: 1800 });
+  });
+  [1,2,3].forEach(function (d) {
+    wso.push({ title: 'WSO Day ' + d + ' snow (experimental)', src: 'https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_snow_day_' + d + '.png', refresh: 1800 });
+    wso.push({ title: 'WSO Day ' + d + ' ice (experimental)', src: 'https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_ice_day_' + d + '.png', refresh: 1800 });
+  });
+  WX.fillGrid(document.getElementById('g-wssi'), wssi.concat(wso));
 })();
 
 </script>
