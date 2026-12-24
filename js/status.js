@@ -125,23 +125,35 @@
     status.innerHTML = html;
   }).catch(function (e) { status.textContent = 'Could not load alert data: ' + e.message; });
 
-  /* Overview page thumbnails; the status box also appears on the Now page, which has no overview grids. */
-  if (document.getElementById('g-now')) WX.fillGrid(document.getElementById('g-now'), [
-    { title: 'Watches, warnings & advisories, Northeast (live)', draw: WX.drawWWA, region: 'ne', refresh: 300 },
-    { title: 'Albany radar KENX (NWS)', src: 'https://radar.weather.gov/ridge/standard/KENX_0.gif', refresh: 300 }
-  ]);
-  if (document.getElementById('g-winter')) WX.fillGrid(document.getElementById('g-winter'), [
-    { title: 'Day 1 chance of 4" snow or more, Northeast (old WPC colors)', src: 'php/ppp.php?day=1&prod=pw24ige4p00&view=ne', fallback: 'img/ppp_ne_d1_pw24ige4p00.png', nobust: true }
-  ]);
-  if (document.getElementById('g-severe')) WX.fillGrid(document.getElementById('g-severe'), [
-    { title: 'SPC Day 1 outlook, outlines (live)', draw: WX.drawSPC, day: 1, region: 'ne' }
-  ]);
+  /* Overview page thumbnails. They follow the sitewide map view toggle in the header.
+     wwa: Local / Northeast / Nationwide. Radar: Local and Northeast show Albany KENX; Nationwide shows CONUS radar.
+     Winter snow chance and SPC outlines: Northeast or Nationwide only, so Local shows Northeast and the caption says so.
+     The flood (WPC ERO image) and tropical (NHC) thumbnails are national only and do not change. */
+  function overviewThumbs(view) {
+    var N = WX.VIEW_NAMES;
+    var neView = WX.viewFor(view, ['ne', 'conus']);
+    var neNote = WX.viewNote(view, neView);
+    if (document.getElementById('g-now')) WX.fillGrid(document.getElementById('g-now'), [
+      { title: 'Watches, warnings & advisories, ' + N[view] + ' (live)', draw: WX.drawWWA, region: view, refresh: 300 },
+      view === 'conus'
+        ? { title: 'CONUS radar (NWS)', src: 'https://radar.weather.gov/ridge/standard/CONUS_0.gif', refresh: 300 }
+        : { title: 'Albany radar KENX (NWS)', src: 'https://radar.weather.gov/ridge/standard/KENX_0.gif', refresh: 300 }
+    ]);
+    if (document.getElementById('g-winter')) WX.fillGrid(document.getElementById('g-winter'), [
+      { title: 'Day 1 chance of 4" snow or more, ' + N[neView] + ' (old WPC colors)' + neNote, src: 'php/ppp.php?day=1&prod=pw24ige4p00&view=' + neView, fallback: 'img/ppp_' + neView + '_d1_pw24ige4p00.png', nobust: true }
+    ]);
+    if (document.getElementById('g-severe')) WX.fillGrid(document.getElementById('g-severe'), [
+      { title: 'SPC Day 1 outlook, outlines (live), ' + N[neView] + neNote, draw: WX.drawSPC, day: 1, region: neView }
+    ]);
+  }
+  if (document.getElementById('g-now')) WX.onView(overviewThumbs);
   if (document.getElementById('g-flood')) WX.fillGrid(document.getElementById('g-flood'), [
     { title: 'WPC Day 1 Excessive Rainfall Outlook (live image)', src: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', refresh: 900 }
   ]);
   if (document.getElementById('g-tropical')) WX.fillGrid(document.getElementById('g-tropical'), [
     { title: 'NHC 7-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_7d0.png' }
   ]);
+
 })();
 
 

@@ -199,55 +199,88 @@
     }
   };
 
-  /* ---------- nationwide / Northeast switch ---------- */
-  WX.regionSwitch = function (el, onChange, initial) {
-    var cur = initial || (function () { try { return localStorage.getItem('wxregion') || 'ne'; } catch (e) { return 'ne'; } })();
-    el.innerHTML = '';
-    el.className = 'region-switch';
-    [['ne', 'Northeast'], ['conus', 'Nationwide']].forEach(function (p) {
+  /* ---------- sitewide map view: Local / Northeast / Nationwide ----------
+     One toggle in the header on every page. Saved in localStorage wxview.
+     Old saved values are migrated: wxwwazoom (Now map zoom) first, then wxregion (Northeast/Nationwide switch). */
+  var VIEW_KEY = 'wxview';
+  var VIEW_OPTS = [['local', 'Local'], ['ne', 'Northeast'], ['conus', 'Nationwide']];
+  WX.VIEW_NAMES = { local: 'Local', ne: 'Northeast', conus: 'Nationwide' };
+  function validView(v) { return v === 'local' || v === 'ne' || v === 'conus'; }
+  function loadView() {
+    try {
+      var v = localStorage.getItem(VIEW_KEY);
+      if (!validView(v)) {
+        var z = localStorage.getItem('wxwwazoom'), r = localStorage.getItem('wxregion');
+        v = validView(z) ? z : ((r === 'ne' || r === 'conus') ? r : 'ne');
+        localStorage.setItem(VIEW_KEY, v);
+      }
+      localStorage.removeItem('wxwwazoom');
+      localStorage.removeItem('wxregion');
+      return v;
+    } catch (e) { return 'ne'; }
+  }
+  var curView = loadView();
+  var viewListeners = [];
+  WX.getView = function () { return curView; };
+  /* Call fn(view) now and whenever the toggle changes. */
+  WX.onView = function (fn) { viewListeners.push(fn); fn(curView); };
+  /* For maps that only have some versions, e.g. ['ne', 'conus']: the chosen view if available,
+     otherwise the nearest wider one (Local -> Northeast -> Nationwide). */
+  WX.viewFor = function (view, available) {
+    var order = ['local', 'ne', 'conus'];
+    for (var i = order.indexOf(view); i < order.length; i++) if (available.indexOf(order[i]) >= 0) return order[i];
+    return available[available.length - 1];
+  };
+  /* Caption note when a map is shown at a different view than the one chosen. */
+  WX.viewNote = function (chosen, shown) {
+    return chosen === shown ? '' : ' (' + WX.VIEW_NAMES[shown] + ' view; no ' + WX.VIEW_NAMES[chosen] + ' version)';
+  };
+  function setView(v) {
+    if (v === curView) return;
+    curView = v;
+    try { localStorage.setItem(VIEW_KEY, v); } catch (e) {}
+    paintToggle();
+    viewListeners.forEach(function (fn) { fn(curView); });
+  }
+  var toggleEl = null;
+  function paintToggle() {
+    if (!toggleEl) return;
+    Array.prototype.forEach.call(toggleEl.querySelectorAll('button'), function (x) {
+      x.className = x.dataset.view === curView ? 'on' : '';
+      x.setAttribute('aria-pressed', x.dataset.view === curView ? 'true' : 'false');
+    });
+  }
+  function buildToggle() {
+    var header = document.querySelector('header.top');
+    if (!header || toggleEl) return;
+    toggleEl = document.createElement('div');
+    toggleEl.className = 'region-switch view-toggle';
+    toggleEl.setAttribute('role', 'group');
+    toggleEl.setAttribute('aria-label', 'Map view');
+    var lab = document.createElement('span');
+    lab.className = 'view-toggle-label';
+    lab.textContent = 'Map view:';
+    toggleEl.appendChild(lab);
+    VIEW_OPTS.forEach(function (p) {
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = p[1];
-      b.dataset.region = p[0];
-      if (p[0] === cur) b.className = 'on';
-      b.addEventListener('click', function () {
-        cur = p[0];
-        try { localStorage.setItem('wxregion', cur); } catch (e) {}
-        Array.prototype.forEach.call(el.querySelectorAll('button'), function (x) { x.className = x.dataset.region === cur ? 'on' : ''; });
-        onChange(cur);
-      });
-      el.appendChild(b);
+      b.dataset.view = p[0];
+      b.addEventListener('click', function () { setView(p[0]); });
+      toggleEl.appendChild(b);
     });
-    onChange(cur);
-  };
-
-  /* ---------- zoom switch for one map: Local / Northeast / Nationwide, remembered under key ---------- */
-  WX.zoomSwitch = function (el, key, onChange) {
-    var opts = [['local', 'Local'], ['ne', 'Northeast'], ['conus', 'Nationwide']];
-    var cur = 'ne';
-    try { var saved = localStorage.getItem(key); if (opts.some(function (o) { return o[0] === saved; })) cur = saved; } catch (e) {}
-    el.innerHTML = '';
-    opts.forEach(function (p) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = p[1];
-      b.dataset.region = p[0];
-      b.setAttribute('aria-pressed', p[0] === cur ? 'true' : 'false');
-      if (p[0] === cur) b.className = 'on';
-      b.addEventListener('click', function () {
-        if (p[0] === cur) return;
-        cur = p[0];
-        try { localStorage.setItem(key, cur); } catch (e) {}
-        Array.prototype.forEach.call(el.querySelectorAll('button'), function (x) {
-          x.className = x.dataset.region === cur ? 'on' : '';
-          x.setAttribute('aria-pressed', x.dataset.region === cur ? 'true' : 'false');
-        });
-        onChange(cur);
-      });
-      el.appendChild(b);
-    });
-    onChange(cur);
-  };
+    header.appendChild(toggleEl);
+    paintToggle();
+  }
+  buildToggle();
+  /* Keep other tabs of the site in step. */
+  window.addEventListener('storage', function (e) {
+    if (e.key === VIEW_KEY && validView(e.newValue) && e.newValue !== curView) {
+      curView = e.newValue;
+      paintToggle();
+      viewListeners.forEach(function (fn) { fn(curView); });
+    }
+  });
 
   /* ---------- text products from the NWS API ---------- */
   WX.loadProduct = function (el, type, office) {

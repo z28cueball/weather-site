@@ -20,7 +20,6 @@
 
 <h2>Severe</h2>
 <p class="lead">SPC convective outlooks, one row per day, drawn as colored outlines (live data).</p>
-<div id="rs"></div>
 <div id="g-spc"></div>
 <p class="small">Source: <a href="https://www.spc.noaa.gov/products/outlook/" target="_blank" rel="noopener">SPC convective outlooks</a> (opens in a new tab).</p>
 <h3>SPC outlooks as SPC draws them (live images, filled colors)</h3>
@@ -42,9 +41,12 @@
 
 (function () {
   var WX = window.WX;
-  WX.regionSwitch(document.getElementById('rs'), function (region) {
+  /* Follows the sitewide map view toggle. Only Northeast and Nationwide versions exist; Local shows Northeast. */
+  WX.onView(function (view) {
+    var region = WX.viewFor(view, ['ne', 'conus']);
+    var note = WX.viewNote(view, region);
     WX.fillGrid(document.getElementById('g-spc'), [1,2,3].map(function (d) {
-      return { title: 'SPC Day ' + d + ' categorical outlook, outlines', draw: WX.drawSPC, day: d, region: region };
+      return { title: 'SPC Day ' + d + ' categorical outlook, outlines' + note, draw: WX.drawSPC, day: d, region: region };
     }));
   });
   WX.fillGrid(document.getElementById('g-spcimg'), [1,2,3].map(function (d) {

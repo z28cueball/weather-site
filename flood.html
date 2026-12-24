@@ -20,7 +20,6 @@
 
 <h2>Flood</h2>
 <p class="lead">WPC Excessive Rainfall Outlook, one row per day.</p>
-<div id="rs"></div>
 <h3>Outline style</h3>
 <p class="small">Drawn from WPC's outlook data by php/ero.php, refreshed when the page is opened. Without PHP (for example opened from a local folder), a snapshot saved at 9:11 PM ET Dec 22 2026 is drawn instead.</p>
 <div id="g-ero"></div>
@@ -44,9 +43,12 @@
 (function () {
   var WX = window.WX;
   var IMG = { 1: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', 2: 'https://www.wpc.ncep.noaa.gov/qpf/98ewbg.gif', 3: 'https://www.wpc.ncep.noaa.gov/qpf/99ewbg.gif', 4: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d4wbg.gif', 5: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d5wbg.gif' };
-  WX.regionSwitch(document.getElementById('rs'), function (region) {
+  /* Follows the sitewide map view toggle. Only Northeast and Nationwide versions exist; Local shows Northeast. */
+  WX.onView(function (view) {
+    var region = WX.viewFor(view, ['ne', 'conus']);
+    var note = WX.viewNote(view, region);
     WX.fillGrid(document.getElementById('g-ero'), [1,2,3,4,5].map(function (d) {
-      return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines', draw: WX.drawERO, day: d, region: region };
+      return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines' + note, draw: WX.drawERO, day: d, region: region };
     }));
   });
   WX.fillGrid(document.getElementById('g-eroimg'), [1,2,3,4,5].map(function (d) {

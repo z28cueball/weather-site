@@ -6,6 +6,9 @@ header.top { border-bottom: 2px solid #000; padding: 8px 12px; }
 header.top h1 { font-size: 20px; margin: 0 0 6px 0; }
 nav.main a { margin-right: 14px; color: #003399; text-decoration: none; font-weight: bold; }
 nav.main a.here { color: #000; text-decoration: underline; }
+nav.main { display: inline; }
+.view-toggle { margin: 0 0 0 10px; vertical-align: middle; }
+.view-toggle-label { margin-right: 6px; align-self: center; }
 main { padding: 10px 12px 30px 12px; }
 h2 { font-size: 18px; margin: 18px 0 6px 0; border-bottom: 1px solid #999; padding-bottom: 2px; }
 h3 { font-size: 16px; margin: 12px 0 4px 0; }
