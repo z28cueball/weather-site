@@ -34,3 +34,9 @@ Earlier Links page notes (Dec 22 2026 check results such as "Works. Keep as link
 - Models: "Model viewers, one card per site."
 
 Kept on purpose: source credits, update times, short labels such as "(old wwa.gif style)", "(NWS hazard colors, filled)", "(old WPC colors)", the Winter color key "Old WPC colors: slight (at least 10%) blue, ...", "Choose a hazard type:", "Choose a product:", and the Tropical off-season sentence about graphics staying at the last issue.
+
+## Removed Dec 24, 2026 (Winter page duplicate grid)
+
+- Winter, heading: "Same grid as WPC draws it now (single-shade colors)"
+- Winter, source line under that grid: "Source: WPC Probabilistic Precipitation Portal."
+- Winter, card titles in that grid: "Day N: 4" snow or more (WPC)" / "(WPC, GYX area)" in the Northeast view.

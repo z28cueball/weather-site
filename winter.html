@@ -23,9 +23,6 @@
 <p class="small">Old WPC colors: slight (at least 10%) blue, moderate (at least 40%) green, high (at least 70%) red.</p>
 <div id="g-bands"></div>
 <p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/wwd/winter_wx.php" target="_blank" rel="noopener">WPC winter weather</a>, <a href="https://www.wpc.ncep.noaa.gov/Prob_Precip/index.php" target="_blank" rel="noopener">WPC Probabilistic Precipitation Portal</a>.</p>
-<h3>Same grid as WPC draws it now (single-shade colors)</h3>
-<div id="g-ppp"></div>
-<p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/Prob_Precip/index.php" target="_blank" rel="noopener">WPC Probabilistic Precipitation Portal</a>.</p>
 <h3>Office storm total snow and ice maps (updated during winter events)</h3>
 <div id="g-office"></div>
 <p class="small">Source: <a href="https://www.weather.gov/gyx/winter" target="_blank" rel="noopener">GYX winter weather</a>, <a href="https://www.weather.gov/btv/winter" target="_blank" rel="noopener">BTV winter weather</a>.</p>
@@ -45,24 +42,16 @@
 
 (function () {
   var WX = window.WX;
-  var P = [['pw24ige4p00','4p00','prob_sn','4" snow or more'], ['pw24ige8p00','8p00','prob_sn','8" snow or more'], ['pw24ige12p0','12p0','prob_sn','12" snow or more'], ['pz24ige0p25','0p25','prob_ice','0.25" ice or more']];
+  var P = [['pw24ige4p00','4" snow or more'], ['pw24ige8p00','8" snow or more'], ['pw24ige12p0','12" snow or more'], ['pz24ige0p25','0.25" ice or more']];
   /* Follows the sitewide map view toggle. Local shows the Northeast version. */
   WX.onView(function (view) {
     var region = WX.viewFor(view, ['ne', 'conus']);
     var rows = [1,2,3].map(function (d) {
       return { label: 'Day ' + d, items: P.map(function (p) {
-        return { title: 'Day ' + d + ': ' + p[3], src: 'php/ppp.php?day=' + d + '&prod=' + p[0] + '&view=' + region, fallback: 'img/ppp_' + region + '_d' + d + '_' + p[0] + '.png', nobust: true };
+        return { title: 'Day ' + d + ': ' + p[1], src: 'php/ppp.php?day=' + d + '&prod=' + p[0] + '&view=' + region, fallback: 'img/ppp_' + region + '_d' + d + '_' + p[0] + '.png', nobust: true };
       }) };
     });
     WX.fillGrid(document.getElementById('g-bands'), rows);
-    var rows2 = [1,2,3].map(function (d) {
-      return { label: 'Day ' + d, items: P.map(function (p) {
-        var ppp = { day: d, product: p[1], ptype: p[2] };
-        if (region === 'ne') ppp.office = 'GYX';
-        return { title: 'Day ' + d + ': ' + p[3] + ' (WPC' + (region === 'ne' ? ', GYX area' : '') + ')', ppp: ppp };
-      }) };
-    });
-    WX.fillGrid(document.getElementById('g-ppp'), rows2);
   });
   WX.fillGrid(document.getElementById('g-office'), [
     { title: 'GYX storm total snow', src: 'https://www.weather.gov/images/gyx/winter/StormTotalSnow.jpg' },

@@ -14,7 +14,7 @@ Live images and data need an internet connection.
 
 The site needs no cron job. On a PHP host, php/ero.php, php/nhc.php and php/ppp.php fetch fresh data when a page is opened and their saved copy in cache/ is older than 30 minutes (15 for NHC). cache/ must be writable by the web server. php/ppp.php also needs the GD extension.
 
-php/outages.php combines power outage data for NH and VT (Vermont Outages, Eversource NH, NH Electric Co-op) for the Now page, cached 15 minutes. php/cycle.php and php/wpcppp.php fetch the WPC portal cycle file and images for the Winter page on the server, because Chrome blocks WPC's own files on other sites; they do not need GD.
+php/outages.php combines power outage data for NH and VT (Vermont Outages, Eversource NH, NH Electric Co-op) for the Now page, cached 15 minutes.
 
 "At my place" reads /realtime.txt (Cumulus) from the same server. The path is set in one line near the top of the script in index.html.
 
