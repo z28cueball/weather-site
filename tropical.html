@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html" class="here">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="outlooks.html">Outlooks</a> <a href="severe.html">Severe</a> <a href="winter.html">Winter</a> <a href="flood.html">Flood</a> <a href="tropical.html" class="here">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a></nav>
 </header>
 <main>
 
@@ -53,7 +53,6 @@
     .then(showStorms).catch(function () { stormsEl.innerHTML = ''; });
 
   WX.fillGrid(document.getElementById('g-trop'), [
-    { title: 'NHC 2-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_2d0.png' },
     { title: 'NHC 7-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_7d0.png' }
   ]);
 })();

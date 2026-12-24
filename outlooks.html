@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html" class="here">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="outlooks.html" class="here">Outlooks</a> <a href="severe.html">Severe</a> <a href="winter.html">Winter</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html">Models</a></nav>
 </header>
 <main>
 
@@ -20,7 +20,8 @@
 
 <h2>Outlooks</h2>
 
-<h3>NWS Graphical Hazardous Weather Outlook, one row per day (live)</h3>
+<h3>NWS Graphical Hazardous Weather Outlook, GYX and BTV side by side, one row per day (live)</h3>
+<p class="small">Choose a hazard type:</p>
 <div id="os" class="region-switch"></div>
 <p class="small" id="ghwo-info"></p>
 <div id="g-ghwo">Loading...</div>
@@ -43,7 +44,7 @@
 (function () {
   var WX = window.WX;
   var OFFICES = [['gyx', 'GYX (Gray ME)'], ['btv', 'BTV (Burlington VT)']];
-  var INLAND = ['Severe Thunderstorm', 'Tornado', 'Lightning', 'Excessive Rainfall', 'Wind', 'Fog', 'Extreme Cold', 'Winter Storm'];
+  var TYPES = ['Severe Thunderstorm', 'Tornado', 'Lightning', 'Excessive Rainfall', 'Wind', 'Fog', 'Extreme Cold', 'Winter Storm'];
   var cache = {};
   var info = document.getElementById('ghwo-info');
   var grid = document.getElementById('g-ghwo');
@@ -53,63 +54,64 @@
     var m = /^\w+,\s+(\w+)\s+(\d+)/.exec(s || '');
     return m ? m[1].slice(0, 3) + ' ' + m[2] : '';
   }
+  function load(office) {
+    if (!cache[office]) cache[office] = WX.fetchJSON('https://www.weather.gov/source/' + office + '/ghwo/chicklet.json');
+    return cache[office];
+  }
 
-  function build(office, data) {
-    var hazards = (data.hazards || []).filter(function (h) {
-      return INLAND.some(function (n) { return (h.name || '').indexOf(n) === 0; });
-    });
-    hazards.sort(function (a, b) {
-      function idx(h) { for (var i = 0; i < INLAND.length; i++) if ((h.name || '').indexOf(INLAND[i]) === 0) return i; return 99; }
-      return idx(a) - idx(b);
-    });
-    var days = {};
-    hazards.forEach(function (h) {
-      var ps = h.periods || {};
-      Object.keys(ps).forEach(function (k) { var n = periodNum(k); if (n > 0 && !days[n]) days[n] = ps[k].date; });
+  function build(type, data) {
+    var days = {}, cells = {};
+    OFFICES.forEach(function (o, oi) {
+      var h = ((data[oi] && data[oi].hazards) || []).filter(function (h) { return (h.name || '').indexOf(type) === 0; })[0];
+      var ps = (h && h.periods) || {};
+      Object.keys(ps).forEach(function (k) {
+        var n = periodNum(k);
+        if (n <= 0 || !ps[k].imagePath) return;
+        if (!days[n]) days[n] = ps[k].date;
+        (cells[n] = cells[n] || {})[o[0]] = ps[k].imagePath;
+      });
     });
     var nums = Object.keys(days).map(Number).sort(function (a, b) { return a - b; });
     var rows = nums.map(function (n) {
       var items = [];
-      hazards.forEach(function (h) {
-        var p = (h.periods || {})['period' + n];
-        if (!p || !p.imagePath) return;
-        if (!days[n] && p.date) days[n] = p.date;
-        items.push({ title: h.name.replace(/\s*Risk$/, '') + ', Day ' + n + ' (' + office.toUpperCase() + ')', src: 'https://www.weather.gov' + p.imagePath, refresh: 1800 });
+      OFFICES.forEach(function (o) {
+        var path = (cells[n] || {})[o[0]];
+        if (path) items.push({ title: type + ' Risk, Day ' + n + ' (' + o[1] + ')', src: 'https://www.weather.gov' + path, refresh: 1800 });
+        else items.push({ title: type + ' Risk, Day ' + n + ' (' + o[1] + ')', placeholder: 'Not issued by this office for this day.' });
       });
       var d = shortDate(days[n]);
       return { label: 'Day ' + n + (d ? ' ' + d : ''), items: items };
-    }).filter(function (r) { return r.items.length; });
+    });
+    if (!rows.length) { grid.textContent = 'No ' + type + ' outlook days found.'; info.textContent = ''; return; }
     WX.fillGrid(grid, rows);
-    var t = data.generation_time ? new Date(data.generation_time) : null;
-    info.textContent = office.toUpperCase() + ': ' + hazards.length + ' hazards, ' + rows.length + ' days' +
+    var t = data[0] && data[0].generation_time ? new Date(data[0].generation_time) : null;
+    info.textContent = type + ' Risk, GYX and BTV' +
       (t && !isNaN(t) ? ', updated ' + t.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '') + '.';
   }
 
-  function show(office) {
-    if (cache[office]) { build(office, cache[office]); return; }
-    grid.textContent = 'Loading ' + office.toUpperCase() + '...';
+  function show(type) {
+    grid.textContent = 'Loading ' + type + '...';
     info.textContent = '';
-    WX.fetchJSON('https://www.weather.gov/source/' + office + '/ghwo/chicklet.json').then(function (d) {
-      cache[office] = d;
-      build(office, d);
-    }).catch(function (e) {
-      grid.textContent = 'Could not load the ' + office.toUpperCase() + ' Graphical Hazardous Weather Outlook (' + e.message + ').';
+    Promise.all(OFFICES.map(function (o) { return load(o[0]).catch(function () { return null; }); })).then(function (data) {
+      if (!data[0] && !data[1]) { grid.textContent = 'Could not load the Graphical Hazardous Weather Outlook.'; return; }
+      build(type, data);
     });
   }
 
-  var cur = 'gyx';
-  try { var saved = localStorage.getItem('wxghwo'); if (saved === 'gyx' || saved === 'btv') cur = saved; } catch (e) {}
+  var cur = TYPES[0];
+  try { var saved = localStorage.getItem('wxghwotype'); if (TYPES.indexOf(saved) >= 0) cur = saved; } catch (e) {}
+  try { localStorage.removeItem('wxghwo'); } catch (e) {}
   var sw = document.getElementById('os');
-  OFFICES.forEach(function (p) {
+  TYPES.forEach(function (t) {
     var b = document.createElement('button');
     b.type = 'button';
-    b.textContent = p[1];
-    b.dataset.office = p[0];
-    if (p[0] === cur) b.className = 'on';
+    b.textContent = t;
+    b.dataset.type = t;
+    if (t === cur) b.className = 'on';
     b.addEventListener('click', function () {
-      cur = p[0];
-      try { localStorage.setItem('wxghwo', cur); } catch (e) {}
-      Array.prototype.forEach.call(sw.querySelectorAll('button'), function (x) { x.className = x.dataset.office === cur ? 'on' : ''; });
+      cur = t;
+      try { localStorage.setItem('wxghwotype', cur); } catch (e) {}
+      Array.prototype.forEach.call(sw.querySelectorAll('button'), function (x) { x.className = x.dataset.type === cur ? 'on' : ''; });
       show(cur);
     });
     sw.appendChild(b);

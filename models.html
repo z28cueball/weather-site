@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html" class="here">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="outlooks.html">Outlooks</a> <a href="severe.html">Severe</a> <a href="winter.html">Winter</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html">Forecast Text</a> <a href="models.html" class="here">Models</a></nav>
 </header>
 <main>
 
@@ -19,13 +19,14 @@
 </details>
 
 <h2>Models</h2>
-<p class="lead">Model choices are still to be discussed. For now this page is a list of links.</p>
-<ul class="links">
-<li><a href="https://www.pivotalweather.com/model.php" target="_blank" rel="noopener">Pivotal Weather models</a></li>
-<li><a href="https://www.spc.noaa.gov/exper/hrrr/" target="_blank" rel="noopener">SPC HRRR model browser</a></li>
-<li><a href="https://www.tropicaltidbits.com/storminfo/" target="_blank" rel="noopener">Tropical Tidbits</a></li>
-</ul>
-<div id="g-models"></div>
+<p class="lead">Model viewers, one card per site. Each opens in a new tab.</p>
+<div class="link-cards">
+<a class="link-card" href="https://www.pivotalweather.com/model.php" target="_blank" rel="noopener"><b>Pivotal Weather</b><span>Model maps: GFS, ECMWF, HRRR, NAM and more</span></a>
+<a class="link-card" href="https://www.spc.noaa.gov/exper/hrrr/" target="_blank" rel="noopener"><b>SPC HRRR model browser</b><span>Hourly HRRR fields from the Storm Prediction Center</span></a>
+<a class="link-card" href="https://www.tropicaltidbits.com/analysis/models/" target="_blank" rel="noopener"><b>Tropical Tidbits model analyses</b><span>GFS, ECMWF, CMC and more</span></a>
+<a class="link-card" href="https://www.tropicaltidbits.com/storminfo/" target="_blank" rel="noopener"><b>Tropical Tidbits storm info</b><span>Tropical cyclone information and model tracks</span></a>
+<a class="link-card" href="https://www.windfinder.com/" target="_blank" rel="noopener"><b>Windfinder</b><span>Wind forecast maps</span></a>
+</div>
 
 </main>
 <script src="js/site.js"></script>
@@ -35,12 +36,6 @@
 <script src="data/ero.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/status.js"></script>
-<script>
 
-WX.fillGrid(document.getElementById('g-models'), [
-  { title: 'Model images on the site', placeholder: 'Only if Rob wants model maps here instead of links. Would need a source that allows reuse; not checked yet.' }
-]);
-
-</script>
 </body>
 </html>

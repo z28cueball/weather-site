@@ -9,7 +9,7 @@
 <body>
 <header class="top">
 <h1>Windsor/Sullivan Weather</h1>
-<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="winter.html">Winter</a> <a href="severe.html">Severe</a> <a href="outlooks.html">Outlooks</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html" class="here">Forecast Text</a> <a href="models.html">Models</a> <a href="links.html">Links</a></nav>
+<nav class="main"><a href="index.html">Overview</a> <a href="now.html">Now</a> <a href="outlooks.html">Outlooks</a> <a href="severe.html">Severe</a> <a href="winter.html">Winter</a> <a href="flood.html">Flood</a> <a href="tropical.html">Tropical</a> <a href="text.html" class="here">Forecast Text</a> <a href="models.html">Models</a></nav>
 </header>
 <main>
 
@@ -19,17 +19,12 @@
 </details>
 
 <h2>Forecast Text</h2>
-<p class="lead">Plain text as issued, from api.weather.gov.</p>
-<h3 id="afd-gyx">Area Forecast Discussions</h3>
-<div class="tabs" id="afd-tabs"></div>
-<pre class="text-product" id="afd">Loading...</pre>
-<p class="small">Source: <a href="https://forecast.weather.gov/product.php?site=NWS&amp;product=AFD&amp;issuedby=GYX" target="_blank" rel="noopener">GYX AFD</a>, <a href="https://forecast.weather.gov/product.php?site=NWS&amp;product=AFD&amp;issuedby=BTV" target="_blank" rel="noopener">BTV AFD</a>, <a href="https://forecast.weather.gov/product.php?site=NWS&amp;product=AFD&amp;issuedby=BOX" target="_blank" rel="noopener">BOX AFD</a> (opens in a new tab).</p>
-<h3 id="hwo-btv">BTV Hazardous Weather Outlook</h3>
-<pre class="text-product" id="hwo">Loading...</pre>
-<p class="small">Source: <a href="https://forecast.weather.gov/product.php?site=NWS&amp;product=HWO&amp;issuedby=BTV" target="_blank" rel="noopener">BTV Hazardous Weather Outlook</a> (opens in a new tab).</p>
-<h3 id="local">Sullivan County zone forecast (NHZ007)</h3>
-<pre class="text-product" id="zfp">Loading...</pre>
-<p class="small">Source: <a href="https://forecast.weather.gov/MapClick.php?zoneid=NHZ007" target="_blank" rel="noopener">Sullivan County NH zone forecast (NHZ007)</a>, <a href="https://forecast.weather.gov/MapClick.php?zoneid=VTZ020" target="_blank" rel="noopener">Western Windsor VT (VTZ020)</a>, <a href="https://forecast.weather.gov/MapClick.php?zoneid=VTZ021" target="_blank" rel="noopener">Eastern Windsor VT (VTZ021)</a> (opens in a new tab).</p>
+<p class="lead">Plain text as issued, from api.weather.gov. Choose a product:</p>
+<div id="product-choice" class="region-switch"></div>
+<div id="zone-choice" class="region-switch" hidden></div>
+<h3 id="product-title"></h3>
+<pre class="text-product" id="product">Loading...</pre>
+<p class="small" id="product-source"></p>
 <p class="small">Point forecasts:
 <a href="https://forecast.weather.gov/MapClick.php?lon=-72.37645983695984&lat=43.325474786684055" target="_blank" rel="noopener">4 Miles SSW Claremont NH</a> ·
 <a href="https://forecast.weather.gov/MapClick.php?lon=-72.27310895919798&lat=43.675283187151905" target="_blank" rel="noopener">Sachem Village NH</a></p>
@@ -46,44 +41,103 @@
 
 (function () {
   var WX = window.WX;
-  var tabs = document.getElementById('afd-tabs');
-  ['GYX','BTV','BOX'].forEach(function (o, i) {
-    var b = document.createElement('button'); b.type = 'button'; b.textContent = o + ' AFD';
-    b.id = 'afd-' + o.toLowerCase();
-    b.addEventListener('click', function () {
-      Array.prototype.forEach.call(tabs.children, function (x) { x.className = ''; });
-      b.className = 'on';
-      WX.loadProduct(document.getElementById('afd'), 'AFD', o);
-    });
-    tabs.appendChild(b);
-    if (i === 0) { b.className = 'on'; }
-  });
-  var h = (location.hash || '').replace('#afd-', '').toUpperCase();
-  var start = ['BTV','BOX'].indexOf(h) >= 0 ? h : 'GYX';
-  var sb = document.getElementById('afd-' + start.toLowerCase());
-  Array.prototype.forEach.call(tabs.children, function (x) { x.className = ''; });
-  sb.className = 'on';
-  WX.loadProduct(document.getElementById('afd'), 'AFD', start);
-  WX.loadProduct(document.getElementById('hwo'), 'HWO', 'BTV');
-  var z = document.getElementById('zfp');
-  WX.fetchJSON('https://api.weather.gov/products/types/ZFP/locations/GYX').then(function (list) {
-    var g = list['@graph'] || [];
-    var tries = g.slice(0, 4).map(function (x) { return WX.fetchJSON('https://api.weather.gov/products/' + x.id); });
-    return Promise.all(tries);
-  }).then(function (ps) {
-    for (var i = 0; i < ps.length; i++) {
-      var t = ps[i].productText || '';
-      var k = t.indexOf('NHZ007-');
-      if (k >= 0) {
-        var e = t.indexOf('$$', k);
-        z.textContent = t.slice(k, e >= 0 ? e : undefined).trim();
-        return;
-      }
-    }
-    z.textContent = 'NHZ007 not found in the latest GYX zone forecasts.';
-  }).catch(function () { z.textContent = 'Could not load the zone forecast.'; });
-})();
+  var ZONES = [
+    ['NHZ007', 'Sullivan NH (NHZ007)', 'GYX'],
+    ['VTZ020', 'Western Windsor VT (VTZ020)', 'BTV'],
+    ['VTZ021', 'Eastern Windsor VT (VTZ021)', 'BTV']
+  ];
+  var PRODUCTS = [
+    { id: 'afd-gyx', label: 'GYX AFD', title: 'GYX Area Forecast Discussion', type: 'AFD', office: 'GYX' },
+    { id: 'afd-btv', label: 'BTV AFD', title: 'BTV Area Forecast Discussion', type: 'AFD', office: 'BTV' },
+    { id: 'afd-box', label: 'BOX AFD', title: 'BOX Area Forecast Discussion', type: 'AFD', office: 'BOX' },
+    { id: 'hwo-btv', label: 'BTV Hazardous Weather Outlook', title: 'BTV Hazardous Weather Outlook', type: 'HWO', office: 'BTV' },
+    { id: 'zone', label: 'Zone forecast', title: 'Zone forecast', zone: true }
+  ];
+  var out = document.getElementById('product');
+  var titleEl = document.getElementById('product-title');
+  var srcEl = document.getElementById('product-source');
+  var pc = document.getElementById('product-choice');
+  var zc = document.getElementById('zone-choice');
+  var curProduct = 'afd-gyx', curZone = 'NHZ007';
+  var zoneCache = {};
 
+  function ext(type, office) {
+    return '<a href="https://forecast.weather.gov/product.php?site=NWS&product=' + type + '&issuedby=' + office + '" target="_blank" rel="noopener">' + office + ' ' + type + ' on forecast.weather.gov</a> (opens in a new tab).';
+  }
+
+  /* One zone segment from the latest zone forecast products of its office. */
+  function loadZone(z) {
+    out.textContent = 'Loading zone forecast ' + z[0] + '...';
+    if (!zoneCache[z[2]]) {
+      zoneCache[z[2]] = WX.fetchJSON('https://api.weather.gov/products/types/ZFP/locations/' + z[2]).then(function (list) {
+        var g = list['@graph'] || [];
+        return Promise.all(g.slice(0, 4).map(function (x) { return WX.fetchJSON('https://api.weather.gov/products/' + x.id); }));
+      });
+    }
+    zoneCache[z[2]].then(function (ps) {
+      for (var i = 0; i < ps.length; i++) {
+        var t = ps[i].productText || '';
+        var re = new RegExp('(^|\\n)' + z[0] + '[->]', 'm');
+        var m = re.exec(t);
+        if (m) {
+          var k = m.index + m[1].length;
+          /* the segment starts at the UGC line; include earlier UGC lines of the same segment if the zone is listed with others */
+          var e = t.indexOf('$$', k);
+          out.textContent = t.slice(k, e >= 0 ? e : undefined).trim();
+          return;
+        }
+      }
+      out.textContent = z[0] + ' not found in the latest ' + z[2] + ' zone forecasts.';
+    }).catch(function () { zoneCache[z[2]] = null; out.textContent = 'Could not load the zone forecast.'; });
+  }
+
+  function paint(el, attr, val) {
+    Array.prototype.forEach.call(el.children, function (x) { x.className = x.dataset[attr] === val ? 'on' : ''; });
+  }
+
+  function show() {
+    var p = PRODUCTS.filter(function (x) { return x.id === curProduct; })[0] || PRODUCTS[0];
+    paint(pc, 'id', p.id);
+    if (p.zone) {
+      zc.hidden = false;
+      paint(zc, 'zone', curZone);
+      var z = ZONES.filter(function (x) { return x[0] === curZone; })[0];
+      titleEl.textContent = 'Zone forecast: ' + z[1];
+      srcEl.innerHTML = 'Source: <a href="https://forecast.weather.gov/MapClick.php?zoneid=' + z[0] + '" target="_blank" rel="noopener">' + z[1] + ' forecast on forecast.weather.gov</a> (opens in a new tab).';
+      loadZone(z);
+    } else {
+      zc.hidden = true;
+      titleEl.textContent = p.title;
+      srcEl.innerHTML = 'Source: ' + ext(p.type, p.office);
+      WX.loadProduct(out, p.type, p.office);
+    }
+    try { localStorage.setItem('wxtextproduct', curProduct); localStorage.setItem('wxtextzone', curZone); } catch (e) {}
+  }
+
+  PRODUCTS.forEach(function (p) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = p.label; b.dataset.id = p.id;
+    b.addEventListener('click', function () { curProduct = p.id; show(); });
+    pc.appendChild(b);
+  });
+  ZONES.forEach(function (z) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = z[1]; b.dataset.zone = z[0];
+    b.addEventListener('click', function () { curZone = z[0]; curProduct = 'zone'; show(); });
+    zc.appendChild(b);
+  });
+
+  try {
+    var sp = localStorage.getItem('wxtextproduct'), sz = localStorage.getItem('wxtextzone');
+    if (PRODUCTS.some(function (p) { return p.id === sp; })) curProduct = sp;
+    if (ZONES.some(function (z) { return z[0] === sz; })) curZone = sz;
+  } catch (e) {}
+  /* Links from the Overview page: text.html#afd-gyx, #afd-btv, #afd-box, #hwo-btv, #local */
+  var h = (location.hash || '').replace('#', '');
+  if (h === 'local') curProduct = 'zone';
+  else if (PRODUCTS.some(function (p) { return p.id === h; })) curProduct = h;
+  show();
+})();
 </script>
 </body>
 </html>
