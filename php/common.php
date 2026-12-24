@@ -88,3 +88,32 @@ function wx_fail($msg) {
   echo $msg;
   exit;
 }
+
+/* Round coordinates to 3 decimals (about 100 m) and drop consecutive duplicate points, to keep the files small. */
+function wx_round_coords($c) {
+  if (isset($c[0]) && is_numeric($c[0])) return array(round($c[0], 3), round($c[1], 3));
+  $out = array();
+  foreach ($c as $part) $out[] = wx_round_coords($part);
+  return $out;
+}
+function wx_dedupe_ring($ring) {
+  $out = array();
+  foreach ($ring as $p) if (!count($out) || $p !== $out[count($out) - 1]) $out[] = $p;
+  return $out;
+}
+function wx_compact_features($features, $keep) {
+  $out = array();
+  foreach ($features as $f) {
+    if (empty($f['geometry'])) continue;
+    $g = $f['geometry'];
+    if ($g['type'] === 'Polygon') {
+      $g['coordinates'] = array_map('wx_dedupe_ring', wx_round_coords($g['coordinates']));
+    } elseif ($g['type'] === 'MultiPolygon') {
+      foreach ($g['coordinates'] as $i => $poly) $g['coordinates'][$i] = array_map('wx_dedupe_ring', wx_round_coords($poly));
+    }
+    $props = array();
+    foreach ($keep as $k) if (isset($f['properties'][$k])) $props[$k] = $f['properties'][$k];
+    $out[] = array('type' => 'Feature', 'properties' => $props, 'geometry' => $g);
+  }
+  return $out;
+}

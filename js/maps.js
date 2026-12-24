@@ -413,6 +413,68 @@
     });
   };
 
+  /* ---------- WPC Winter Storm Severity Index and experimental Winter Storm Outlook (filled) ----------
+     Data through php/wssi.php and php/wso.php (cached server-side copies of the NOAA map services);
+     if PHP is not available, the saved snapshots in data/wssi_dayN.json and data/wso_<snow|ice>_dayN.json.
+     Colors from the map service renderers (drawingInfo.renderer.uniqueValueInfos):
+       WSSI overall impacts: mapservices.weather.noaa.gov/vector/rest/services/outlooks/wpc_wssi/MapServer/1
+       WSO: mapservices.weather.noaa.gov/experimental/rest/services/wpc_winter_storm_outlook/MapServer/1 */
+  var WSSI_FILL = {
+    'WINTER WEATHER AREA': { fill: '#D2DFE7', rank: 1, label: 'Winter Weather Area' },
+    'MINOR':    { fill: '#FAF5A3', rank: 2, label: 'Minor Impacts' },
+    'MODERATE': { fill: '#F7962F', rank: 3, label: 'Moderate Impacts' },
+    'MAJOR':    { fill: '#E61F26', rank: 4, label: 'Major Impacts' },
+    'EXTREME':  { fill: '#7853A1', rank: 5, label: 'Extreme Impacts' }
+  };
+  var WSO_FILL = {
+    10: { fill: '#04BCCA', rank: 1, label: '10-30%' },
+    30: { fill: '#F7FF03', rank: 2, label: '30-50%' },
+    50: { fill: '#FF0000', rank: 3, label: '50-80%' },
+    80: { fill: '#990099', rank: 4, label: '>80%' }
+  };
+  function wsoStyle(outlook) {
+    var m = /^\s*(10|30|50|80)%/.exec(outlook || '');
+    return m ? WSO_FILL[m[1]] : null; /* "<10%" and low single percentages are not colored */
+  }
+  var winterData = {};
+  function getWinterData(live, snap) {
+    if (!winterData[live]) {
+      winterData[live] = fetch(live, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (fc) {
+        if (!fc || !fc.features) throw new Error('bad data');
+        return { fc: fc, live: true };
+      }).catch(function () {
+        return fetch(snap).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+          .then(function (fc) { return { fc: fc, live: false }; });
+      });
+    }
+    return winterData[live];
+  }
+
+  WX.drawWSSI = function (canvas, spec) {
+    var day = spec.day;
+    return getWinterData('php/wssi.php?day=' + day, 'data/wssi_day' + day + '.json').then(function (res) {
+      var f0 = res.fc.features && res.fc.features[0], p = f0 ? f0.properties : {};
+      var sub = (res.live ? '' : 'Saved snapshot. ') + (p.issue_time ? 'Issued ' + p.issue_time : '') +
+        (p.start_time ? ', valid ' + p.start_time + ' to ' + p.end_time : '');
+      drawFilled(canvas, spec, res.fc, function (q) { return WSSI_FILL[String(q.impact || '').toUpperCase()] || null; },
+        'WPC Day ' + day + ' Winter Storm Severity Index, overall impacts', sub, 'No winter storm impacts in this outlook.');
+    });
+  };
+
+  WX.drawWSO = function (canvas, spec) {
+    var day = spec.day, type = spec.ptype === 'ice' ? 'ice' : 'snow';
+    return getWinterData('php/wso.php?type=' + type + '&day=' + day, 'data/wso_' + type + '_day' + day + '.json').then(function (res) {
+      var f0 = res.fc.features && res.fc.features[0], p = f0 ? f0.properties : {};
+      var sub = (res.live ? '' : 'Saved snapshot. ') + (p.issue_time ? 'Issued ' + p.issue_time : '') +
+        (p.valid_time ? ', 24 hours ending ' + p.valid_time : '');
+      drawFilled(canvas, spec, res.fc, function (q) { return wsoStyle(q.outlook); },
+        'WPC Day ' + day + ' Winter Storm Outlook, ' + (type === 'ice' ? 'freezing rain' : 'snow'), sub, 'No areas of 10% or more in this outlook.');
+    });
+  };
+
   /* ---------- polygon overlap (any overlap counts) ---------- */
   function pointInRing(x, y, ring) {
     var inside = false;

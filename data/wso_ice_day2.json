@@ -1,0 +1,1 @@
+{"type":"FeatureCollection","features":[{"type":"Feature","properties":{"outlook":"<10% Probability of Exceeding Warning Criteria","issue_time":"0845Z Tue Dec 22 2026","valid_time":"12Z Thu Dec 24 2026"},"geometry":{"type":"Polygon","coordinates":[[[-88,25],[-88,24.9],[-87.9,24.9],[-87.9,25],[-88,25]]]}}]}
