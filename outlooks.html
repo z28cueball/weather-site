@@ -31,6 +31,14 @@
 <div id="g-haz37"></div>
 <p class="small"><a href="https://www.wpc.ncep.noaa.gov/threats/threats.php" target="_blank" rel="noopener">WPC Day 3-7 Hazards Outlook page</a>.</p>
 
+<h2>CPC Week 3-4</h2>
+<div id="g-cpc34"></div>
+<p class="small"><a href="https://www.cpc.ncep.noaa.gov/products/predictions/WK34/" target="_blank" rel="noopener">CPC Week 3-4 Outlooks page</a>.</p>
+
+<h2>CPC 3-Month</h2>
+<div id="g-cpc3m"></div>
+<p class="small"><a href="https://www.cpc.ncep.noaa.gov/products/predictions/long_range/seasonal.php?lead=1" target="_blank" rel="noopener">CPC Seasonal Outlook page</a>.</p>
+
 </main>
 <script src="js/site.js"></script>
 <script src="data/states.js"></script>
@@ -132,6 +140,15 @@
 
   WX.fillGrid(document.getElementById('g-haz37'), [
     { title: 'WPC Day 3-7 Hazards Outlook', src: 'https://www.wpc.ncep.noaa.gov/threats/final/hazards_d3_7_contours.png', refresh: 3600 }
+  ]);
+
+  WX.fillGrid(document.getElementById('g-cpc34'), [
+    { title: 'Week 3-4 temperature outlook', src: 'https://www.cpc.ncep.noaa.gov/products/predictions/WK34/gifs/WK34temp.gif', href: 'https://www.cpc.ncep.noaa.gov/products/predictions/WK34/', refresh: 3600 },
+    { title: 'Week 3-4 precipitation outlook', src: 'https://www.cpc.ncep.noaa.gov/products/predictions/WK34/gifs/WK34prcp.gif', href: 'https://www.cpc.ncep.noaa.gov/products/predictions/WK34/', refresh: 3600 }
+  ]);
+  WX.fillGrid(document.getElementById('g-cpc3m'), [
+    { title: '3-month temperature outlook', src: 'https://www.cpc.ncep.noaa.gov/products/predictions/long_range/lead01/off01_temp.gif', href: 'https://www.cpc.ncep.noaa.gov/products/predictions/long_range/seasonal.php?lead=1', refresh: 3600 },
+    { title: '3-month precipitation outlook', src: 'https://www.cpc.ncep.noaa.gov/products/predictions/long_range/lead01/off01_prcp.gif', href: 'https://www.cpc.ncep.noaa.gov/products/predictions/long_range/seasonal.php?lead=1', refresh: 3600 }
   ]);
 })();
 
