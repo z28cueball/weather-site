@@ -1,6 +1,6 @@
 <?php
 /* WPC experimental Winter Storm Outlook, snow and freezing rain, Days 1-3, as GeoJSON.
-   php/wso.php?type=snow|ice&day=N -> GeoJSON FeatureCollection (properties: outlook, issue_time, valid_time).
+   php/winteroutlook.php?type=snow|ice&day=N -> GeoJSON FeatureCollection (properties: outlook, issue_time, valid_time).
    Source: NOAA experimental map service
    https://mapservices.weather.noaa.gov/experimental/rest/services/wpc_winter_storm_outlook/MapServer
    Snowfall layers: Day 1 = 1, Day 2 = 2, Day 3 = 3. Freezing rain layers: Day 1 = 7, Day 2 = 8, Day 3 = 9.

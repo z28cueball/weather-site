@@ -414,7 +414,7 @@
   };
 
   /* ---------- WPC Winter Storm Severity Index and experimental Winter Storm Outlook (filled) ----------
-     Data through php/wssi.php and php/wso.php (cached server-side copies of the NOAA map services);
+     Data through php/wssi.php and php/winteroutlook.php (cached server-side copies of the NOAA map services);
      if PHP is not available, the saved snapshots in data/wssi_dayN.json and data/wso_<snow|ice>_dayN.json.
      WSO: if the polygon issue_time is older than WPC's last update (php/wsoimg.php?status=1), WPC's current
      PNG overlay is drawn instead (php/wsoimg.php), until the polygon service catches up.
@@ -531,7 +531,7 @@
      WPC's last update or the polygons are not available. Saved snapshot only if neither works. */
   WX.drawWSO = function (canvas, spec) {
     var day = spec.day, type = spec.ptype === 'ice' ? 'ice' : 'snow';
-    var poly = getWinterData('php/wso.php?type=' + type + '&day=' + day, 'data/wso_' + type + '_day' + day + '.json')
+    var poly = getWinterData('php/winteroutlook.php?type=' + type + '&day=' + day, 'data/wso_' + type + '_day' + day + '.json')
       .then(function (res) { return res; }, function () { return null; });
     return Promise.all([poly, getWSOInfo(type, day)]).then(function (a) {
       var res = a[0], info = a[1];

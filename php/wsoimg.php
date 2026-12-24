@@ -1,6 +1,6 @@
 <?php
 /* WPC experimental Winter Storm Outlook from WPC's current static PNG overlays, for when the polygon
-   map service is behind WPC's latest update (see php/wso.php ?status=1).
+   map service is behind WPC's latest update (see php/winteroutlook.php ?status=1).
    php/wsoimg.php?type=snow|ice&day=1..3&view=local|ne|conus
      -> transparent PNG of the outlook areas, recolored to the site's WSO colors and redrawn on the
         site's Lambert conformal projection at the same pixel size as the browser-drawn WSO map area
