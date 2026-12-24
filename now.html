@@ -44,8 +44,17 @@
 </section>
 
 <section class="now-sec">
+<h3>Sullivan County</h3>
+<div id="outage-sullivan" class="outage-county">Loading outage data...</div>
+</section>
+
+<section class="now-sec">
+<h3>Windsor County</h3>
+<div id="outage-windsor" class="outage-county">Loading outage data...</div>
+</section>
+
+<section class="now-sec">
 <h3>Power Outage - additional info</h3>
-<div id="outage-info">Loading outage data...</div>
 <ul class="links">
 <li><a href="https://vtoutages.org/" target="_blank" rel="noopener">Vermont Outages</a></li>
 <li><a href="https://outagemap.eversource.com/external/default.html" target="_blank" rel="noopener">Eversource outage map</a></li>
@@ -97,6 +106,6 @@
 })();
 
 </script>
-<script>WX.showOutages(document.getElementById('g-outage'), document.getElementById('outage-info'));</script>
+<script>WX.showOutages(document.getElementById('g-outage'), { '33019': document.getElementById('outage-sullivan'), '50027': document.getElementById('outage-windsor') });</script>
 </body>
 </html>

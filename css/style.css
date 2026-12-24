@@ -141,3 +141,4 @@ pre.text-product { border: 1px solid #c4c4c4; padding: 10px 12px; line-height: 1
   main { padding: 8px 10px 28px 10px; }
   .grid, .now-grid { gap: 10px; }
 }
+.outage-county .outage-towns { margin: 4px 0 6px 0; }

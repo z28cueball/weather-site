@@ -104,59 +104,63 @@
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
 
-  function countyName(d, fips) {
-    for (var i = 0; i < d.counties.length; i++) if (d.counties[i].fips === fips) return d.counties[i].name + ' ' + d.counties[i].state;
-    return '';
+  /* Towns with outages in one county (Sullivan NH 33019 or Windsor VT 50027). A town served by two
+     utilities is listed once, with the counts added. Eversource towns with a hidden count show "under 5". */
+  function countyTowns(d, fips) {
+    var byTown = {}, order = [];
+    (d.towns || []).forEach(function (t) {
+      if (t.county !== fips) return;
+      if (!(t.out > 0) && !t.masked) return;
+      var k = t.town.toLowerCase();
+      if (!byTown[k]) { byTown[k] = { town: t.town, out: 0, masked: false }; order.push(k); }
+      if (t.masked) byTown[k].masked = true; else byTown[k].out += t.out || 0;
+    });
+    return order.map(function (k) { return byTown[k]; }).sort(function (a, b) { return a.town.localeCompare(b.town); });
   }
 
-  function summaryHTML(res) {
+  function countyUpdated(d, fips) {
+    var src = d.sources || {}, t = [];
+    if (fips === '33019') {
+      if (src.eversource && src.eversource.updated) t.push(src.eversource.updated);
+      if (src.nhec && src.nhec.updated) t.push(src.nhec.updated);
+    }
+    if (!t.length && d.generated) t.push(d.generated);
+    var latest = t.map(function (x) { return new Date(x); }).filter(function (x) { return !isNaN(x); })
+      .sort(function (a, b) { return b - a; })[0];
+    return latest ? fmtTime(latest.toISOString()) : '';
+  }
+
+  function countyHTML(res, fips) {
     var d = res.d, h = '';
     var src = d.sources || {};
-    var failed = Object.keys(src).filter(function (k) { return !src[k].ok; }).map(function (k) { return src[k].name; });
-    if (!res.live) h += '<p class="small"><b>Saved copy:</b> the outage data could not be loaded, so a saved copy of the outage data is shown.</p>';
-    if (failed.length) h += '<p class="small"><b>Not updated:</b> ' + esc(failed.join(', ')) + ' could not be read; those areas are not counted, so they can show zero or miss outages.</p>';
-
-    h += '<table class="plain outage-counties"><tr><th>County</th><th>Customers out</th><th>County</th><th>Customers out</th></tr>';
-    var nh = d.counties.filter(function (c) { return c.state === 'NH'; });
-    var vt = d.counties.filter(function (c) { return c.state === 'VT'; });
-    function cell(c) {
-      if (!c) return '<td></td><td></td>';
-      var v = String(c.out);
-      if (c.maskedTowns > 0) v += ' + ' + c.maskedTowns + (c.maskedTowns === 1 ? ' town' : ' towns') + ' under 5';
-      var home = HOME[c.fips] ? ' class="home"' : '';
-      return '<td' + home + '>' + esc(c.name + ' ' + c.state) + '</td><td' + home + '>' + v + '</td>';
-    }
-    var rows = Math.max(nh.length, vt.length);
-    for (var i = 0; i < rows; i++) h += '<tr>' + cell(nh[i]) + cell(vt[i]) + '</tr>';
-    h += '</table>';
-
-    h += '<h3>Towns with outages</h3>';
-    var towns = (d.towns || []).concat(d.unplaced || []);
-    if (!towns.length) h += '<p>None reported.</p>';
+    var keys = fips === '33019' ? ['eversource', 'nhec'] : ['vtoutages'];
+    var failed = keys.filter(function (k) { return src[k] && !src[k].ok; }).map(function (k) { return src[k].name; });
+    if (!res.live) h += '<p class="small"><b>Saved copy:</b> the outage data could not be loaded, so a saved copy is shown.</p>';
+    if (failed.length) h += '<p class="small"><b>Not updated:</b> ' + esc(failed.join(', ')) + ' could not be read.</p>';
+    var towns = countyTowns(d, fips);
+    if (!towns.length) h += '<p>No outages reported</p>';
     else {
-      h += '<table class="plain"><tr><th>Town</th><th>County</th><th>Utility</th><th>Customers out</th></tr>';
+      h += '<table class="plain outage-towns"><tr><th>Town</th><th>Customers out</th></tr>';
       towns.forEach(function (t) {
-        h += '<tr><td>' + esc(t.town + ', ' + t.state) + '</td><td>' + esc(countyName(d, t.county)) + '</td><td>' + esc(t.utility) + '</td><td>' +
-          (t.masked ? 'under 5 (hidden by utility)' : esc(t.out)) + '</td></tr>';
+        var v = t.out > 0 ? String(t.out) + (t.masked ? ' + under 5' : '') : 'under 5';
+        h += '<tr><td>' + esc(t.town) + '</td><td>' + esc(v) + '</td></tr>';
       });
       h += '</table>';
     }
-    var when = [];
-    if (src.eversource && src.eversource.updated) when.push('Eversource updated ' + fmtTime(src.eversource.updated));
-    if (src.nhec && src.nhec.updated) when.push('NH Electric Co-op updated ' + fmtTime(src.nhec.updated));
-    h += '<p class="small">' + (when.length ? esc(when.join('. ')) + '. ' : '') +
-      'Liberty Utilities NH and Unitil are not included: no public outage data feed could be reached for them. ' +
-      'Eversource hides counts under 5 customers; those towns are listed as "under 5" and are not added to the county number.</p>';
+    var when = countyUpdated(d, fips);
+    var credit = fips === '33019' ? 'Eversource, NH Electric Co-op' : 'Vermont Outages';
+    h += '<p class="small">' + (when ? 'Updated ' + esc(when) + '. ' : '') + 'Source: ' + credit + '.' +
+      (fips === '33019' ? ' Eversource hides counts under 5.' : '') + '</p>';
     return h;
   }
 
-  WX.showOutages = function (mapEl, infoEl) {
+  WX.showOutages = function (mapEl, countyEls) {
     getOutages().then(function (res) {
       WX.fillGrid(mapEl, [{ title: 'Power outages by county, NH and VT', draw: function (canvas) { drawOutageMap(canvas, res); } }]);
       mapEl.insertAdjacentHTML('beforeend', LEGEND_HTML);
-      infoEl.innerHTML = summaryHTML(res);
+      Object.keys(countyEls).forEach(function (fips) { countyEls[fips].innerHTML = countyHTML(res, fips); });
     }).catch(function (e) {
-      infoEl.textContent = 'Power outage data not available: ' + e.message;
+      Object.keys(countyEls).forEach(function (fips) { countyEls[fips].textContent = 'Power outage data not available: ' + e.message; });
     });
   };
 })();
