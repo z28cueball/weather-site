@@ -30,13 +30,19 @@ function ppp_refresh($day, $prod, $label, $view, $path) {
   try {
     $js = wx_fetch('https://www.wpc.ncep.noaa.gov/Prob_Precip/current_cycle_co.js', 15);
     if ($js !== null && preg_match("/cycle\s*=\s*'(\d{10})'/", $js, $m)) {
-      $cycle = $m[1];
-      /* 24 h periods end at 00/06/12/18Z, so fhour = 24*day - (cycleHour mod 6). */
-      $fh = 24 * $day - (intval(substr($cycle, 8, 2)) % 6);
-      $url = 'https://www.wpc.ncep.noaa.gov/Prob_Precip/hourly-data/co/' . $cycle . '/geotiff/ppp_ndfd_co_' . $prod . '_' . $cycle . 'f' . sprintf('%03d', $fh) . '.geotiff';
-      $tif = wx_fetch($url, 60);
-      if ($tif !== null && strlen($tif) > 1000 && (substr($tif, 0, 2) === 'II' || substr($tif, 0, 2) === 'MM')) {
-        $png = wx_render_ppp($tif, $day, $prod, $label, $view, $cycle);
+      $latest = $m[1];
+      /* WPC posts the later forecast hours some time after a new cycle is announced (Day 3 can be missing
+         for a while). If this cycle does not have the file yet, use the newest of the previous 6 hourly cycles that does. */
+      $t0 = gmmktime(intval(substr($latest, 8, 2)), 0, 0, intval(substr($latest, 4, 2)), intval(substr($latest, 6, 2)), intval(substr($latest, 0, 4)));
+      for ($back = 0; $back <= 6 && $png === null; $back++) {
+        $cycle = gmdate('YmdH', $t0 - $back * 3600);
+        /* 24 h periods end at 00/06/12/18Z, so fhour = 24*day - (cycleHour mod 6). */
+        $fh = 24 * $day - (intval(substr($cycle, 8, 2)) % 6);
+        $url = 'https://www.wpc.ncep.noaa.gov/Prob_Precip/hourly-data/co/' . $cycle . '/geotiff/ppp_ndfd_co_' . $prod . '_' . $cycle . 'f' . sprintf('%03d', $fh) . '.geotiff';
+        $tif = wx_fetch($url, 60);
+        if ($tif !== null && strlen($tif) > 1000 && (substr($tif, 0, 2) === 'II' || substr($tif, 0, 2) === 'MM')) {
+          $png = wx_render_ppp($tif, $day, $prod, $label, $view, $cycle);
+        }
       }
     }
   } catch (Exception $e) {
