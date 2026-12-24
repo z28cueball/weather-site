@@ -416,6 +416,8 @@
   /* ---------- WPC Winter Storm Severity Index and experimental Winter Storm Outlook (filled) ----------
      Data through php/wssi.php and php/wso.php (cached server-side copies of the NOAA map services);
      if PHP is not available, the saved snapshots in data/wssi_dayN.json and data/wso_<snow|ice>_dayN.json.
+     WSO: if the polygon issue_time is older than WPC's last update (php/wsoimg.php?status=1), WPC's current
+     PNG overlay is drawn instead (php/wsoimg.php), until the polygon service catches up.
      Colors from the map service renderers (drawingInfo.renderer.uniqueValueInfos):
        WSSI overall impacts: mapservices.weather.noaa.gov/vector/rest/services/outlooks/wpc_wssi/MapServer/1
        WSO: mapservices.weather.noaa.gov/experimental/rest/services/wpc_winter_storm_outlook/MapServer/1 */
@@ -464,14 +466,88 @@
     });
   };
 
+  function wsoPolygons(canvas, spec, res) {
+    var day = spec.day, type = spec.ptype === 'ice' ? 'ice' : 'snow';
+    var f0 = res.fc.features && res.fc.features[0], p = f0 ? f0.properties : {};
+    var sub = (res.live ? '' : 'Saved snapshot. ') + (p.issue_time ? 'Issued ' + p.issue_time : '') +
+      (p.valid_time ? ', 24 hours ending ' + p.valid_time : '');
+    drawFilled(canvas, spec, res.fc, function (q) { return wsoStyle(q.outlook); },
+      'WPC Day ' + day + ' Winter Storm Outlook, ' + (type === 'ice' ? 'freezing rain' : 'snow'), sub, 'No areas of 10% or more in this outlook.');
+  }
+
+  /* Image fallback: WPC's current PNG overlay, recolored and redrawn on the site's projection by
+     php/wsoimg.php for this view, drawn under the site's outlines in the same style as the polygons. */
+  function wsoImage(canvas, spec, info) {
+    var day = spec.day, type = spec.ptype === 'ice' ? 'ice' : 'snow';
+    var view = spec.region === 'conus' ? 'conus' : (spec.region === 'local' ? 'local' : 'ne');
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('WSO image not available')); };
+      img.src = 'php/wsoimg.php?type=' + type + '&day=' + day + '&view=' + view;
+    }).then(function (img) {
+      var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
+      var ctx = m.ctx;
+      filledBase(m);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, m.top, m.w, m.h);
+      ctx.restore();
+      filledLines(m);
+      var sub = (info.issue_time ? 'Issued ' + info.issue_time : '') +
+        (info.valid_time ? ', 24 hours ending ' + info.valid_time : '');
+      WX.title(m, 'WPC Day ' + day + ' Winter Storm Outlook, ' + (type === 'ice' ? 'freezing rain' : 'snow') + ' (' + VIEW_NAMES[view] + ')',
+        sub, '#000000', '#ffffff');
+      var items = (info.cats || []).filter(function (c) { return WSO_FILL[c]; }).map(function (c) {
+        return { color: WSO_FILL[c].fill, label: WSO_FILL[c].label, textColor: '#000000' };
+      });
+      filledLegend(m, items, 'No areas of 10% or more in this outlook.');
+    });
+  }
+
+  /* "0845Z Tue Dec 22 2026" -> milliseconds UTC, or null */
+  function wsoTime(s) {
+    var M = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    var m = /(\d{2})(\d{2})Z\s+\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d{4})/.exec(s || '');
+    if (!m || M[m[3].toLowerCase()] === undefined) return null;
+    return Date.UTC(+m[5], M[m[3].toLowerCase()], +m[4], +m[1], +m[2]);
+  }
+  var wsoInfo = {};
+  function getWSOInfo(type, day) {
+    var k = type + day;
+    if (!wsoInfo[k]) {
+      wsoInfo[k] = fetch('php/wsoimg.php?type=' + type + '&day=' + day + '&status=1', { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (j) {
+        if (!j || !j.issue_time) throw new Error('bad status');
+        return j;
+      }).catch(function () { return null; });
+    }
+    return wsoInfo[k];
+  }
+
+  /* Polygons when their issue time is current; WPC's PNG when the polygon issue time is older than
+     WPC's last update or the polygons are not available. Saved snapshot only if neither works. */
   WX.drawWSO = function (canvas, spec) {
     var day = spec.day, type = spec.ptype === 'ice' ? 'ice' : 'snow';
-    return getWinterData('php/wso.php?type=' + type + '&day=' + day, 'data/wso_' + type + '_day' + day + '.json').then(function (res) {
-      var f0 = res.fc.features && res.fc.features[0], p = f0 ? f0.properties : {};
-      var sub = (res.live ? '' : 'Saved snapshot. ') + (p.issue_time ? 'Issued ' + p.issue_time : '') +
-        (p.valid_time ? ', 24 hours ending ' + p.valid_time : '');
-      drawFilled(canvas, spec, res.fc, function (q) { return wsoStyle(q.outlook); },
-        'WPC Day ' + day + ' Winter Storm Outlook, ' + (type === 'ice' ? 'freezing rain' : 'snow'), sub, 'No areas of 10% or more in this outlook.');
+    var poly = getWinterData('php/wso.php?type=' + type + '&day=' + day, 'data/wso_' + type + '_day' + day + '.json')
+      .then(function (res) { return res; }, function () { return null; });
+    return Promise.all([poly, getWSOInfo(type, day)]).then(function (a) {
+      var res = a[0], info = a[1];
+      var live = res && res.live;
+      var f0 = live && res.fc.features && res.fc.features[0];
+      var pt = f0 ? wsoTime(f0.properties.issue_time) : null;
+      var it = info ? wsoTime(info.issue_time) : null;
+      var useImage = info && (!live || pt === null || (it !== null && pt < it));
+      if (useImage) {
+        return wsoImage(canvas, spec, info).catch(function (e) {
+          if (res) return wsoPolygons(canvas, spec, res);
+          throw e;
+        });
+      }
+      if (res) return wsoPolygons(canvas, spec, res);
+      throw new Error('WPC Winter Storm Outlook data not available');
     });
   };
 
