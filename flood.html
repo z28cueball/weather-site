@@ -19,11 +19,8 @@
 </details>
 
 <h2>Flood</h2>
-<h3>Outline style</h3>
+<h3>WPC Excessive Rainfall Outlook</h3>
 <div id="g-ero"></div>
-<p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/qpf/excessive_rainfall_outlook_ero.php" target="_blank" rel="noopener">WPC Excessive Rainfall Outlook</a>.</p>
-<h3>WPC Excessive Rainfall Outlook images</h3>
-<div id="g-eroimg"></div>
 <p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/qpf/excessive_rainfall_outlook_ero.php" target="_blank" rel="noopener">WPC Excessive Rainfall Outlook</a>.</p>
 <h3>Flood alerts</h3>
 <p>Flood watches, warnings and advisories are drawn on the <a href="now.html">watches, warnings and advisories map</a>.</p>
@@ -40,17 +37,13 @@
 
 (function () {
   var WX = window.WX;
-  var IMG = { 1: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', 2: 'https://www.wpc.ncep.noaa.gov/qpf/98ewbg.gif', 3: 'https://www.wpc.ncep.noaa.gov/qpf/99ewbg.gif', 4: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d4wbg.gif', 5: 'https://www.wpc.ncep.noaa.gov/qpf/ero_d45/images/d5wbg.gif' };
   /* Follows the sitewide map view toggle. Local shows the Northeast version. */
   WX.onView(function (view) {
     var region = WX.viewFor(view, ['ne', 'conus']);
     WX.fillGrid(document.getElementById('g-ero'), [1,2,3,4,5].map(function (d) {
-      return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook, outlines', draw: WX.drawERO, day: d, region: region };
+      return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook', draw: WX.drawERO, day: d, region: region };
     }));
   });
-  WX.fillGrid(document.getElementById('g-eroimg'), [1,2,3,4,5].map(function (d) {
-    return { title: 'WPC Day ' + d + ' Excessive Rainfall Outlook', src: IMG[d], refresh: 900 };
-  }));
 })();
 
 </script>

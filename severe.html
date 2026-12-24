@@ -28,9 +28,6 @@
 <p class="small">Source: <a href="https://www.spc.noaa.gov/products/md/" target="_blank" rel="noopener">SPC mesoscale discussions</a>, <a href="https://www.spc.noaa.gov/products/watch/" target="_blank" rel="noopener">SPC watches</a>.</p>
 <div id="g-spc"></div>
 <p class="small">Source: <a href="https://www.spc.noaa.gov/products/outlook/" target="_blank" rel="noopener">SPC convective outlooks</a>.</p>
-<h3>SPC outlooks as SPC draws them (filled colors)</h3>
-<div id="g-spcimg"></div>
-<p class="small">Source: <a href="https://www.spc.noaa.gov/products/outlook/" target="_blank" rel="noopener">SPC convective outlooks</a>.</p>
 <h3>SPC storm reports today</h3>
 <div id="g-reports"></div>
 <p class="small">Source: <a href="https://www.spc.noaa.gov/climo/reports/today.html" target="_blank" rel="noopener">SPC storm reports</a>.</p>
@@ -52,7 +49,7 @@
   WX.onView(function (view) {
     var region = WX.viewFor(view, ['ne', 'conus']);
     WX.fillGrid(document.getElementById('g-spc'), [1,2,3].map(function (d) {
-      return { title: 'SPC Day ' + d + ' categorical outlook, outlines', draw: WX.drawSPC, day: d, region: region };
+      return { title: 'SPC Day ' + d + ' categorical outlook', draw: WX.drawSPC, day: d, region: region };
     }));
   });
   WX.onView(function (view) {
@@ -65,9 +62,6 @@
     { title: 'SPC mesoscale discussions', src: 'https://www.spc.noaa.gov/products/md/validmd.png', href: 'https://www.spc.noaa.gov/products/md/', refresh: 300 },
     { title: 'SPC current watches', src: 'https://www.spc.noaa.gov/products/watch/validww.png', href: 'https://www.spc.noaa.gov/products/watch/', refresh: 300 }
   ]);
-  WX.fillGrid(document.getElementById('g-spcimg'), [1,2,3].map(function (d) {
-    return { title: 'SPC Day ' + d + ' outlook', src: 'https://www.spc.noaa.gov/products/outlook/day' + d + 'otlk.png', refresh: 900 };
-  }));
   WX.fillGrid(document.getElementById('g-reports'), [{ title: 'SPC storm reports, today', src: 'https://www.spc.noaa.gov/climo/reports/today.gif', refresh: 900 }]);
 })();
 

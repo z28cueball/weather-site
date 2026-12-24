@@ -1,4 +1,4 @@
-/* Map drawings done in the browser: wwa-style alert map, outline-style SPC and WPC risk maps. */
+/* Map drawings done in the browser: wwa-style alert map, filled current-hazards map, filled SPC and WPC risk maps. */
 (function () {
   'use strict';
   var WX = window.WX;
@@ -251,12 +251,8 @@
     var view = spec.region === 'conus' ? 'conus' : 'ne';
     var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
     var ctx = m.ctx;
-    ctx.fillStyle = '#d6e6f2'; ctx.fillRect(0, 0, m.w, m.h + m.top);
+    filledBase(m);
     return WX.getAlerts().then(function (d) {
-      ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
-      (window.WX_STATES ? WX_STATES.features : []).forEach(function (f) { WX.pathGeometry(m, f.geometry); ctx.fillStyle = '#ffffff'; ctx.fill('evenodd'); });
-      ctx.restore();
-      WX.drawBoundaries(m, { counties: m.counties, countyColor: '#c8c8c8', stateColor: '#c8c8c8', countyWidth: 0.5, stateWidth: 0.5 });
       var items = [];
       (d.features || []).forEach(function (f) {
         var p = f.properties, hz = HAZARD[p.event];
@@ -274,30 +270,73 @@
         it.gs.forEach(function (g) { WX.pathGeometry(m, g); ctx.fillStyle = it.hz.c; ctx.fill('evenodd'); });
       });
       ctx.restore();
-      WX.drawBoundaries(m, { counties: false, stateColor: '#404040', stateWidth: view === 'conus' ? 0.8 : 1.2 });
+      filledLines(m);
       var upd = d.updated ? new Date(d.updated) : new Date();
       WX.title(m, 'Current Hazards (' + (view === 'conus' ? 'Nationwide' : 'Northeast') + ')',
         'Active NWS warnings, watches and advisories from api.weather.gov, updated ' + upd.toLocaleString() + '. NWS hazard colors.', '#000000', '#ffffff');
       var legend = Object.keys(seen).sort(function (a, b) { return seen[a].p - seen[b].p; }).slice(0, 14).map(function (k) {
         return { color: seen[k].c, label: k, textColor: '#000000' };
       });
-      if (legend.length) {
-        /* legend on a white panel so it stays readable over filled areas */
-        var fs = Math.max(11, Math.round(m.w / 70)), lw = 0;
-        ctx.font = fs + 'px sans-serif';
-        legend.forEach(function (it) { lw = Math.max(lw, ctx.measureText(it.label).width); });
-        ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.fillRect(6, m.top + 6, lw + fs * 1.4 + 20, legend.length * (fs + 6) + 8);
-        WX.legend(m, legend, 10, 10);
-      } else {
-        ctx.fillStyle = '#000000'; ctx.font = '16px sans-serif'; ctx.fillText('No active hazards.', 10, m.top + 26);
-      }
+      filledLegend(m, legend, 'No active hazards.');
     });
   };
 
-  /* ---------- outline-style risk areas ---------- */
-  var SPC_COLORS = { TSTM: '#55BB55', MRGL: '#66A366', SLGT: '#FFE066', ENH: '#FFA366', MDT: '#FF6666', HIGH: '#FF66FF' };
-  var ERO_COLORS = { MRGL: '#66A366', SLGT: '#FFE066', MDT: '#FF6666', HIGH: '#FF66FF' };
+  /* ---------- shared look for the filled maps the site draws itself ----------
+     Used by the current-hazards map and the filled SPC and WPC ERO maps (php/ppp.php draws the winter
+     chance maps the same way): light blue water, white land, county lines #a0a0a0 and state lines #404040
+     drawn on top of the fills, and a legend of filled swatches on a white panel at the upper left.
+     The outline WWA map does not use any of this. */
+  function filledBase(m) {
+    var ctx = m.ctx;
+    ctx.fillStyle = '#d6e6f2'; ctx.fillRect(0, 0, m.w, m.h + m.top);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
+    (window.WX_STATES ? WX_STATES.features : []).forEach(function (f) { WX.pathGeometry(m, f.geometry); ctx.fillStyle = '#ffffff'; ctx.fill('evenodd'); });
+    ctx.restore();
+  }
+  function filledLines(m) {
+    var conus = m.view === 'conus';
+    WX.drawBoundaries(m, { counties: m.counties, countyColor: '#a0a0a0', stateColor: '#404040', countyWidth: 0.6, stateWidth: conus ? 0.8 : 1.2 });
+  }
+  function filledLegend(m, items, missingText) {
+    var ctx = m.ctx;
+    if (!items.length) {
+      if (!missingText) return;
+      ctx.fillStyle = '#000000'; ctx.font = '16px sans-serif';
+      var tw = ctx.measureText(missingText).width;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(6, m.top + 6, tw + 12, 26);
+      ctx.fillStyle = '#000000'; ctx.fillText(missingText, 12, m.top + 25);
+      return;
+    }
+    /* legend on a white panel so it stays readable over filled areas */
+    var fs = Math.max(11, Math.round(m.w / 70)), lw = 0;
+    ctx.font = fs + 'px sans-serif';
+    items.forEach(function (it) { lw = Math.max(lw, ctx.measureText(it.label).width); });
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(6, m.top + 6, lw + fs * 1.4 + 20, items.length * (fs + 6) + 8);
+    WX.legend(m, items, 10, 10);
+  }
+
+  /* ---------- filled risk areas (SPC convective outlooks, WPC excessive rainfall outlooks) ----------
+     SPC categorical fill colors, from the fill property in SPC's outlook GeoJSON/shapefile attributes:
+       spc.noaa.gov/products/outlook/dayNotlk_cat.lyr.geojson, and the archived
+       spc.noaa.gov/products/outlook/archive/YYYY/day1otlk_YYYYMMDD_1200-shp.zip (day1otlk_cat.lyr.dbf).
+     WPC ERO fill colors, read from the pixels of WPC's own ERO images (wpc.ncep.noaa.gov/qpf/94ewbg.gif
+       and archived wpc.ncep.noaa.gov/archives/ero/, e.g. 94e_2024092701.gif for High).
+     Areas are drawn lowest category first, so higher categories end on top. */
+  var SPC_FILL = {
+    TSTM: { fill: '#C1E9C1', rank: 1, label: 'TSTM: General Thunderstorms' },
+    MRGL: { fill: '#66A366', rank: 2, label: 'MRGL: Marginal' },
+    SLGT: { fill: '#FFE066', rank: 3, label: 'SLGT: Slight' },
+    ENH:  { fill: '#FFA366', rank: 4, label: 'ENH: Enhanced' },
+    MDT:  { fill: '#E06666', rank: 5, label: 'MDT: Moderate' },
+    HIGH: { fill: '#EE99EE', rank: 6, label: 'HIGH: High' }
+  };
+  var ERO_FILL = {
+    MRGL: { fill: '#80E680', rank: 1, label: 'MRGL: At Least 5%' },
+    SLGT: { fill: '#F7F780', rank: 2, label: 'SLGT: At Least 15%' },
+    MDT:  { fill: '#FF8080', rank: 3, label: 'MDT: At Least 40%' },
+    HIGH: { fill: '#FF80FF', rank: 4, label: 'HIGH: At Least 70%' }
+  };
   function eroKey(outlook) {
     var o = (outlook || '').toUpperCase();
     if (o.indexOf('HIGH') === 0) return 'HIGH';
@@ -307,26 +346,28 @@
     return null;
   }
 
-  function drawOutlines(canvas, spec, fc, colorOf, label, sub, missingText) {
-    var view = spec.region || 'ne';
+  function drawFilled(canvas, spec, fc, styleOf, label, sub, missingText) {
+    var view = spec.region === 'conus' ? 'conus' : 'ne';
     var m = WX.setupCanvas(canvas, view, view === 'ne' ? 1000 : 1200, 44);
     var ctx = m.ctx;
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, m.w, m.h + m.top);
-    WX.drawBoundaries(m, { counties: m.counties, countyColor: '#b0b0b0', stateColor: '#404040', countyWidth: 0.6, stateWidth: 1.3 });
-    ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
-    var seen = {};
+    filledBase(m);
+    var areas = [], seen = {};
     (fc.features || []).forEach(function (f) {
-      var c = colorOf(f.properties);
-      if (!c) return;
-      seen[c.label] = c.color;
-      WX.pathGeometry(m, f.geometry);
-      ctx.strokeStyle = c.color; ctx.lineWidth = view === 'ne' ? 3 : 2.2; ctx.stroke();
+      var st = styleOf(f.properties);
+      if (!st) return;
+      seen[st.rank] = st;
+      areas.push({ geom: f.geometry, st: st });
     });
+    areas.sort(function (a, b) { return a.st.rank - b.st.rank; });
+    ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
+    areas.forEach(function (a) { WX.pathGeometry(m, a.geom); ctx.fillStyle = a.st.fill; ctx.fill('evenodd'); });
     ctx.restore();
+    filledLines(m);
     WX.title(m, label + ' (' + (view === 'ne' ? 'Northeast' : 'Nationwide') + ')', sub, '#000000', '#ffffff');
-    var items = Object.keys(seen).map(function (k) { return { color: seen[k], label: k, line: true, textColor: '#000000' }; });
-    if (!items.length) { ctx.fillStyle = '#000000'; ctx.font = '16px sans-serif'; ctx.fillText(missingText || 'No risk areas in this outlook.', 10, m.top + 26); }
-    else WX.legend(m, items, 10, 10);
+    var items = Object.keys(seen).map(Number).sort(function (a, b) { return a - b; }).map(function (k) {
+      return { color: seen[k].fill, label: seen[k].label, textColor: '#000000' };
+    });
+    filledLegend(m, items, missingText);
   }
 
   WX.drawSPC = function (canvas, spec) {
@@ -335,13 +376,12 @@
     return WX.fetchJSON(url).then(function (fc) {
       var f0 = fc.features && fc.features[0];
       var sub = f0 ? 'Issued ' + f0.properties.ISSUE_ISO + ', valid ' + f0.properties.VALID_ISO + ' to ' + f0.properties.EXPIRE_ISO : '';
-      drawOutlines(canvas, spec, fc, function (p) {
-        var c = SPC_COLORS[p.LABEL]; return c ? { color: c, label: p.LABEL2 || p.LABEL } : null;
-      }, 'SPC Day ' + day + ' Convective Outlook, outlines', sub, 'No thunder or severe risk areas in this outlook.');
+    drawFilled(canvas, spec, fc, function (p) { return SPC_FILL[p.LABEL] || null; },
+        'SPC Day ' + day + ' Convective Outlook', sub, 'No thunder or severe risk areas in this outlook.');
     });
   };
 
-  /* WPC ERO outline data: live through php/ero.php (cached server-side copy of WPC's GeoJSON);
+  /* WPC ERO data: live through php/ero.php (cached server-side copy of WPC's GeoJSON);
      if PHP is not available (for example opened from a local folder), use the saved snapshot in data/ero.js. */
   var eroLive = {};
   function getERO(day) {
@@ -368,9 +408,8 @@
       var f0 = fc.features && fc.features[0];
       var sub = (res.live ? 'Live' : 'Snapshot saved ' + ((window.WX_ERO && window.WX_ERO.saved) || '')) +
         (f0 && f0.properties.ISSUE_TIME ? '. Issued ' + f0.properties.ISSUE_TIME + ', valid ' + f0.properties.VALID_TIME : '');
-      drawOutlines(canvas, spec, fc, function (p) {
-        var k = eroKey(p.OUTLOOK); return k ? { color: ERO_COLORS[k], label: p.OUTLOOK } : null;
-      }, 'WPC Day ' + spec.day + ' Excessive Rainfall Outlook, outlines', sub, 'No excessive rainfall areas in this outlook.');
+    drawFilled(canvas, spec, fc, function (p) { var k = eroKey(p.OUTLOOK); return k ? ERO_FILL[k] : null; },
+        'WPC Day ' + spec.day + ' Excessive Rainfall Outlook', sub, 'No excessive rainfall areas in this outlook.');
     });
   };
 

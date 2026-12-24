@@ -40,3 +40,14 @@ Kept on purpose: source credits, update times, short labels such as "(old wwa.gi
 - Winter, heading: "Same grid as WPC draws it now (single-shade colors)"
 - Winter, source line under that grid: "Source: WPC Probabilistic Precipitation Portal."
 - Winter, card titles in that grid: "Day N: 4" snow or more (WPC)" / "(WPC, GYX area)" in the Northeast view.
+
+## Removed Dec 24, 2026 (filled SPC and excessive rainfall maps)
+
+- Severe, heading: "SPC outlooks as SPC draws them (filled colors)"
+- Severe, source line under SPC's own outlook images: "Source: SPC convective outlooks."
+- Severe, card titles "SPC Day N categorical outlook, outlines" (now "SPC Day N categorical outlook")
+- Flood, heading: "Outline style" (now "WPC Excessive Rainfall Outlook")
+- Flood, heading: "WPC Excessive Rainfall Outlook images"
+- Flood, source line under WPC's own outlook images: "Source: WPC Excessive Rainfall Outlook."
+- Flood, card titles "WPC Day N Excessive Rainfall Outlook, outlines" (now "WPC Day N Excessive Rainfall Outlook")
+- Overview, Severe thumbnail title "SPC Day 1 outlook, outlines, <view>" (now "SPC Day 1 outlook, <view>")

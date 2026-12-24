@@ -128,7 +128,7 @@
   /* Overview page thumbnails. They follow the sitewide map view toggle in the header.
      Local shows the Northeast version, except radar: Local shows Albany KENX, Burlington KCXX and Gray KGYX,
      Northeast shows Northeast radar, Nationwide shows CONUS radar.
-     The flood (WPC ERO image) and tropical (NHC) thumbnails are national only and do not change. */
+     The tropical (NHC) thumbnail is national only and does not change. */
   function overviewThumbs(view) {
     var neView = view === 'conus' ? 'conus' : 'ne';
     if (document.getElementById('g-wwa')) WX.fillGrid(document.getElementById('g-wwa'), [
@@ -139,15 +139,15 @@
       { title: 'Day 1 chance of 4" snow or more, ' + WX.VIEW_NAMES[neView] + ' (old WPC colors)', src: 'php/ppp.php?day=1&prod=pw24ige4p00&view=' + neView, fallback: 'img/ppp_' + neView + '_d1_pw24ige4p00.png', nobust: true }
     ]);
     if (document.getElementById('g-severe')) WX.fillGrid(document.getElementById('g-severe'), [
-      { title: 'SPC Day 1 outlook, outlines, ' + WX.VIEW_NAMES[neView], draw: WX.drawSPC, day: 1, region: neView }
+      { title: 'SPC Day 1 outlook, ' + WX.VIEW_NAMES[neView], draw: WX.drawSPC, day: 1, region: neView }
+    ]);
+    if (document.getElementById('g-flood')) WX.fillGrid(document.getElementById('g-flood'), [
+      { title: 'WPC Day 1 Excessive Rainfall Outlook, ' + WX.VIEW_NAMES[neView], draw: WX.drawERO, day: 1, region: neView }
     ]);
   }
   if (document.getElementById('g-wwa')) WX.onView(overviewThumbs);
   if (document.getElementById('g-brief')) WX.fillGrid(document.getElementById('g-brief'), [
     { title: 'NWS Gray daily decision support briefing', src: 'https://www.weather.gov/images/gyx/WxStory/WeatherStory1.png', href: 'https://www.weather.gov/gyx/EMhome', refresh: 1800 }
-  ]);
-  if (document.getElementById('g-flood')) WX.fillGrid(document.getElementById('g-flood'), [
-    { title: 'WPC Day 1 Excessive Rainfall Outlook', src: 'https://www.wpc.ncep.noaa.gov/qpf/94ewbg.gif', refresh: 900 }
   ]);
   if (document.getElementById('g-tropical')) WX.fillGrid(document.getElementById('g-tropical'), [
     { title: 'NHC 7-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_7d0.png' }

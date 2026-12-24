@@ -22,7 +22,7 @@ if ($day < 1 || $day > 3 || !isset($PRODS[$prod]) || !in_array($view, array('ne'
 if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not available');
 
 $maxAge = 1800; /* 30 minutes; WPC updates the probabilities hourly */
-$path = wx_cache_path('ppp_' . $view . '_d' . $day . '_' . $prod . '.png');
+$path = wx_cache_path('ppp_v2_' . $view . '_d' . $day . '_' . $prod . '.png'); /* v2: shared filled-map style */
 
 function ppp_refresh($day, $prod, $label, $view, $path) {
   @set_time_limit(120);
@@ -193,34 +193,14 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
   $top = intval($h * 0.07) + 10;
 
   $im = imagecreatetruecolor($w, $h + $top);
+  /* Shared look of the site's filled maps: light blue water, white land (states filled below, before the data). */
   $white = imagecolorallocate($im, 255, 255, 255);
-  $bg = imagecolorallocate($im, 225, 225, 225);
+  $water = imagecolorallocate($im, 214, 230, 242);
   imagefill($im, 0, 0, $white);
-  imagefilledrectangle($im, 0, $top, $w - 1, $h + $top - 1, $bg);
+  imagefilledrectangle($im, 0, $top, $w - 1, $h + $top - 1, $water);
   $blue = imagecolorallocate($im, 0, 0, 255);
   $green = imagecolorallocate($im, 0, 139, 0);
   $red = imagecolorallocate($im, 255, 0, 0);
-
-  /* source grid: web mercator, 1000 m pixels */
-  $R = 6378137.0;
-  $X0 = -13891219.958231343; $Y0 = 6341223.357938636;
-  for ($py = 0; $py < $h; $py++) {
-    $Y = $ymax - ($py + 0.5) * $scale;
-    for ($px = 0; $px < $w; $px++) {
-      $X = $xmin + ($px + 0.5) * $scale;
-      list($lon, $lat) = wx_lcc_inv($X, $Y);
-      $mx = $R * deg2rad($lon);
-      $my = $R * log(tan(M_PI / 4 + deg2rad($lat) / 2));
-      $c = intval(floor(($mx - $X0) / 1000.0));
-      $r = intval(floor(($Y0 - $my) / 1000.0));
-      if ($c < 0 || $c >= $SW || $r < 0 || $r >= $SH) continue;
-      $v = unpack($unpackFmt, substr($data, 4 * ($r * $SW + $c), 4));
-      $v = $v[1];
-      if ($v < 0.10) continue;
-      imagesetpixel($im, $px, $py + $top, $v >= 0.70 ? $red : ($v >= 0.40 ? $green : $blue));
-    }
-  }
-  unset($data);
 
   /* boundaries */
   $toPx = function ($lon, $lat) use ($xmin, $ymax, $scale, $top) { $q = wx_lcc_fwd($lon, $lat); return array(($q[0] - $xmin) / $scale, $top + ($ymax - $q[1]) / $scale); };
@@ -245,9 +225,45 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
     }
     imagesetthickness($im, 1);
   };
+  /* land: fill each state white (holes such as lakes stay water) */
+  $fillStates = function ($fc, $landColor, $waterColor) use ($im, $toPx) {
+    if (!$fc) return;
+    foreach ($fc['features'] as $f) {
+      $g = $f['geometry']; if (!$g) continue;
+      $polys = $g['type'] === 'Polygon' ? array($g['coordinates']) : ($g['type'] === 'MultiPolygon' ? $g['coordinates'] : array());
+      foreach ($polys as $poly) foreach ($poly as $i => $ring) {
+        $pts = array();
+        foreach ($ring as $pt) { $p = $toPx($pt[0], $pt[1]); $pts[] = intval(round($p[0])); $pts[] = intval(round($p[1])); }
+        if (count($pts) >= 6) imagefilledpolygon($im, $pts, $i === 0 ? $landColor : $waterColor);
+      }
+    }
+  };
+  $fillStates(wx_load_js_geojson('states.js', 'WX_STATES'), $white, $water);
+
+  /* source grid: web mercator, 1000 m pixels */
+  $R = 6378137.0;
+  $X0 = -13891219.958231343; $Y0 = 6341223.357938636;
+  for ($py = 0; $py < $h; $py++) {
+    $Y = $ymax - ($py + 0.5) * $scale;
+    for ($px = 0; $px < $w; $px++) {
+      $X = $xmin + ($px + 0.5) * $scale;
+      list($lon, $lat) = wx_lcc_inv($X, $Y);
+      $mx = $R * deg2rad($lon);
+      $my = $R * log(tan(M_PI / 4 + deg2rad($lat) / 2));
+      $c = intval(floor(($mx - $X0) / 1000.0));
+      $r = intval(floor(($Y0 - $my) / 1000.0));
+      if ($c < 0 || $c >= $SW || $r < 0 || $r >= $SH) continue;
+      $v = unpack($unpackFmt, substr($data, 4 * ($r * $SW + $c), 4));
+      $v = $v[1];
+      if ($v < 0.10) continue;
+      imagesetpixel($im, $px, $py + $top, $v >= 0.70 ? $red : ($v >= 0.40 ? $green : $blue));
+    }
+  }
+  unset($data);
+
   imagefilledrectangle($im, 0, 0, $w - 1, $top - 1, $white); /* clear title area in case lines ran into it */
-  if ($counties) $drawFc(wx_load_js_geojson('counties.js', 'WX_COUNTIES'), imagecolorallocate($im, 120, 120, 120), 1);
-  $drawFc(wx_load_js_geojson('states.js', 'WX_STATES'), imagecolorallocate($im, 0, 0, 0), $view === 'conus' ? 1 : 2);
+  if ($counties) $drawFc(wx_load_js_geojson('counties.js', 'WX_COUNTIES'), imagecolorallocate($im, 160, 160, 160), 1);
+  $drawFc(wx_load_js_geojson('states.js', 'WX_STATES'), imagecolorallocate($im, 64, 64, 64), 1);
   imagefilledrectangle($im, 0, 0, $w - 1, $top - 1, $white);
 
   /* titles and legend */
@@ -258,13 +274,25 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
   wx_text($im, $fs, 8, 4 + $fs, 'Day ' . $day . ': Chance of ' . $label . '  (' . ($view === 'ne' ? 'Northeast' : 'Nationwide') . ')', $black, $font);
   $cyc = substr($cycle, 0, 4) . '-' . substr($cycle, 4, 2) . '-' . substr($cycle, 6, 2) . ' ' . substr($cycle, 8, 2) . 'Z';
   wx_text($im, intval($fs * 0.7), 8, 6 + $fs + intval($fs * 0.7) + 2, 'Recolored from WPC probability data, cycle ' . $cyc . '. Old WPC colors: slight 10%+, moderate 40%+, high 70%+', $gray, $font);
-  $lx = 10; $ly = $top + 10;
+  /* legend: same as the browser-drawn filled maps (WX.legend): font max(11, w/70), swatch 1.4 x fs by fs,
+     white panel behind, upper left */
+  $lf = max(11, intval(round($w / 70)));
   $items = array(array($blue, 'Slight: at least 10%'), array($green, 'Moderate: at least 40%'), array($red, 'High: at least 70%'));
+  $lw = 0;
   foreach ($items as $it) {
-    imagefilledrectangle($im, $lx, $ly, $lx + $fs, $ly + $fs, $it[0]);
-    imagerectangle($im, $lx, $ly, $lx + $fs, $ly + $fs, $black);
-    wx_text($im, intval($fs * 0.8), $lx + $fs + 5, $ly + $fs, $it[1], $black, $font, $white);
-    $ly += $fs + 4;
+    if ($font) { $bb = imagettfbbox($lf, 0, $font, $it[1]); $tw = abs($bb[2] - $bb[0]); } else { $tw = imagefontwidth(3) * strlen($it[1]); }
+    $lw = max($lw, $tw);
+  }
+  $panel = imagecolorallocatealpha($im, 255, 255, 255, 19); /* about 85% opaque */
+  imagealphablending($im, true);
+  imagefilledrectangle($im, 6, $top + 6, intval(6 + $lw + $lf * 1.4 + 20), intval($top + 6 + count($items) * ($lf + 6) + 8), $panel);
+  $box = imagecolorallocate($im, 102, 102, 102);
+  $lx = 10;
+  foreach ($items as $i => $it) {
+    $ly = $top + 10 + $i * ($lf + 6);
+    imagefilledrectangle($im, $lx, $ly, intval($lx + $lf * 1.4), $ly + $lf, $it[0]);
+    imagerectangle($im, $lx, $ly, intval($lx + $lf * 1.4), $ly + $lf, $box);
+    wx_text($im, $lf, intval($lx + $lf * 1.4 + 6), $ly + $lf, $it[1], $black, $font);
   }
   ob_start();
   imagepng($im, null, 6);
