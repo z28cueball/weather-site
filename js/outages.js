@@ -113,7 +113,7 @@
     var d = res.d, h = '';
     var src = d.sources || {};
     var failed = Object.keys(src).filter(function (k) { return !src[k].ok; }).map(function (k) { return src[k].name; });
-    if (!res.live) h += '<p class="small"><b>Saved copy:</b> php/outages.php could not be reached, so a saved copy of the outage data is shown.</p>';
+    if (!res.live) h += '<p class="small"><b>Saved copy:</b> the outage data could not be loaded, so a saved copy of the outage data is shown.</p>';
     if (failed.length) h += '<p class="small"><b>Not updated:</b> ' + esc(failed.join(', ')) + ' could not be read; those areas are not counted, so they can show zero or miss outages.</p>';
 
     h += '<table class="plain outage-counties"><tr><th>County</th><th>Customers out</th><th>County</th><th>Customers out</th></tr>';
