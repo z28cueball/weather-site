@@ -21,6 +21,7 @@
 <h2>Winter</h2>
 <h3>Day 1-3 chance of 4", 8", 12" snow and 0.25" ice, in the old WPC colors</h3>
 <p class="small">Old WPC colors: slight (at least 10%) blue, moderate (at least 40%) green, high (at least 70%) red.</p>
+<div id="s-bands" class="region-switch section-switch" role="group" aria-label="Snow or ice threshold"></div>
 <div id="g-bands"></div>
 <p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/wwd/winter_wx.php" target="_blank" rel="noopener">WPC winter weather</a>, <a href="https://www.wpc.ncep.noaa.gov/Prob_Precip/index.php" target="_blank" rel="noopener">WPC Probabilistic Precipitation Portal</a>.</p>
 <h3>Office storm total snow and ice maps (updated during winter events)</h3>
@@ -30,6 +31,7 @@
 <div id="g-wssi"></div>
 <p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/wwd/wssi/wssi.php" target="_blank" rel="noopener">WPC Winter Storm Severity Index</a>, <a href="https://www.wpc.ncep.noaa.gov/wwd/wssi/wssi.php?id=GYX" target="_blank" rel="noopener">WPC Winter Storm Severity Index, GYX area</a>.</p>
 <h3>WPC experimental Winter Storm Outlook</h3>
+<div id="s-wso" class="region-switch section-switch" role="group" aria-label="Snow or ice"></div>
 <div id="g-wso"></div>
 <p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/wwd/wso/" target="_blank" rel="noopener">WPC Winter Storm Outlook</a>.</p>
 
@@ -45,35 +47,107 @@
 
 (function () {
   var WX = window.WX;
-  var P = [['pw24ige4p00','4" snow or more'], ['pw24ige8p00','8" snow or more'], ['pw24ige12p0','12" snow or more'], ['pz24ige0p25','0.25" ice or more']];
-  /* Follows the sitewide map view toggle. Local shows the Local extent. */
-  WX.onView(function (view) {
-    var region = view;
-    var rows = [1,2,3].map(function (d) {
-      return { label: 'Day ' + d, items: P.map(function (p) {
-        return { title: 'Day ' + d + ': ' + p[1], src: 'php/ppp.php?day=' + d + '&prod=' + p[0] + '&view=' + region, fallback: 'img/ppp_' + region + '_d' + d + '_' + p[0] + '.png', nobust: true };
-      }) };
+
+  /* One toggle for a whole section. The choice is remembered in localStorage under key, like the card choices.
+     Calls onPick(index) once at start with the saved choice, then whenever another button is pressed. */
+  function sectionSwitch(el, key, labels, onPick) {
+    var cur = 0;
+    try { var saved = localStorage.getItem(key); var i = labels.indexOf(saved); if (i >= 0) cur = i; } catch (e) {}
+    function paint() {
+      Array.prototype.forEach.call(el.children, function (b, i) {
+        b.className = i === cur ? 'on' : '';
+        b.setAttribute('aria-pressed', i === cur ? 'true' : 'false');
+      });
+    }
+    labels.forEach(function (lab, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = lab;
+      b.addEventListener('click', function () {
+        if (i === cur) return;
+        cur = i;
+        try { localStorage.setItem(key, lab); } catch (e) {}
+        paint();
+        onPick(cur);
+      });
+      el.appendChild(b);
     });
-    WX.fillGrid(document.getElementById('g-bands'), rows);
+    paint();
+    onPick(cur);
+  }
+
+  var P = [['pw24ige4p00','4" snow or more'], ['pw24ige8p00','8" snow or more'], ['pw24ige12p0','12" snow or more'], ['pz24ige0p25','0.25" ice or more']];
+  var bandPick = 0, bandView = null;
+  function drawBands() {
+    if (bandView === null) return;
+    var p = P[bandPick], region = bandView;
+    WX.fillGrid(document.getElementById('g-bands'), [1,2,3].map(function (d) {
+      return { title: 'Day ' + d + ': ' + p[1], src: 'php/ppp.php?day=' + d + '&prod=' + p[0] + '&view=' + region, fallback: 'img/ppp_' + region + '_d' + d + '_' + p[0] + '.png', nobust: true };
+    }));
+  }
+  sectionSwitch(document.getElementById('s-bands'), 'wxwinterchance', P.map(function (p) { return p[1]; }), function (i) {
+    bandPick = i;
+    drawBands();
   });
-  WX.fillGrid(document.getElementById('g-office'), [
-    { title: 'GYX storm total snow', src: 'https://www.weather.gov/images/gyx/winter/StormTotalSnow.jpg' },
-    { title: 'GYX storm total ice', src: 'https://www.weather.gov/images/gyx/winter/StormTotalIce.jpg' },
-    { title: 'BTV storm total snow', src: 'https://www.weather.gov/images/btv/winter/StormTotalSnow.jpg' },
-    { title: 'BTV storm total ice', src: 'https://www.weather.gov/images/btv/winter/StormTotalIce.jpg' }
-  ]);
+  /* Follows the sitewide map view toggle. Local shows the Local extent. */
+  WX.onView(function (view) { bandView = view; drawBands(); });
+
+  /* BTV (Vermont) on the left, GYX (Maine/New Hampshire) on the right, as in the Outlooks section. */
+  var OFFICE = [
+    { key: 'btv-snow', title: 'BTV storm total snow', src: 'https://www.weather.gov/images/btv/winter/StormTotalSnow.jpg' },
+    { key: 'gyx-snow', title: 'GYX storm total snow', src: 'https://www.weather.gov/images/gyx/winter/StormTotalSnow.jpg' },
+    { key: 'btv-ice', title: 'BTV storm total ice', src: 'https://www.weather.gov/images/btv/winter/StormTotalIce.jpg' },
+    { key: 'gyx-ice', title: 'GYX storm total ice', src: 'https://www.weather.gov/images/gyx/winter/StormTotalIce.jpg' }
+  ];
+  var officeGrid = document.getElementById('g-office');
+  WX.fillGrid(officeGrid, OFFICE);
+  /* Outdated: more than 24 hours since the image file changed on weather.gov (php/officeage.php reads Last-Modified). */
+  var OFFICE_MAX_AGE = 24 * 3600;
+  function officeTime(epoch) {
+    var d = new Date(epoch * 1000);
+    var day = d.toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+    var hm = d.toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+    return hm + ' ' + day;
+  }
+  fetch('php/officeage.php', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (ages) {
+    var figs = officeGrid.querySelectorAll('figure.thumb');
+    OFFICE.forEach(function (o, i) {
+      var a = ages && ages[o.key];
+      if (!a || !a.epoch || !figs[i]) return;
+      var n = document.createElement('div');
+      n.className = 'thumb-note office-age';
+      if (Date.now() / 1000 - a.epoch > OFFICE_MAX_AGE) {
+        var b = document.createElement('span');
+        b.className = 'outdated-badge';
+        b.textContent = 'Outdated';
+        n.appendChild(b);
+      }
+      n.appendChild(document.createTextNode('Updated ' + officeTime(a.epoch)));
+      figs[i].appendChild(n);
+    });
+  }).catch(function () {});
+
+  var WSO = [['snow', 'Snow'], ['ice', 'Ice']];
+  var wsoPick = 0, wsoView = null;
+  function drawWSOSection() {
+    if (wsoView === null) return;
+    var t = WSO[wsoPick], region = wsoView;
+    WX.fillGrid(document.getElementById('g-wso'), [1,2,3].map(function (d) {
+      return { title: 'WSO Day ' + d + ' ' + (t[0] === 'ice' ? 'freezing rain' : 'snow'), draw: WX.drawWSO, day: d, ptype: t[0], region: region };
+    }));
+  }
+  sectionSwitch(document.getElementById('s-wso'), 'wxwsotype', WSO.map(function (t) { return t[1]; }), function (i) {
+    wsoPick = i;
+    drawWSOSection();
+  });
   /* Follows the sitewide map view toggle. Local shows the Local extent. */
   WX.onView(function (view) {
     var region = view;
     WX.fillGrid(document.getElementById('g-wssi'), [1,2,3].map(function (d) {
       return { title: 'WSSI Day ' + d + ' overall winter storm impacts', draw: WX.drawWSSI, day: d, region: region };
     }));
-    var wso = [];
-    [1,2,3].forEach(function (d) {
-      wso.push({ title: 'WSO Day ' + d + ' snow', draw: WX.drawWSO, day: d, ptype: 'snow', region: region });
-      wso.push({ title: 'WSO Day ' + d + ' freezing rain', draw: WX.drawWSO, day: d, ptype: 'ice', region: region });
-    });
-    WX.fillGrid(document.getElementById('g-wso'), wso);
+    wsoView = view;
+    drawWSOSection();
   });
 })();
 
