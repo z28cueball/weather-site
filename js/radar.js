@@ -180,11 +180,13 @@
         choices: [{ label: 'Current', src: 'https://radar.weather.gov/ridge/standard/' + name + '_0.gif' },
                   { label: 'Loop', src: 'https://radar.weather.gov/ridge/standard/' + name + '_loop.gif' }] };
     }
-    if (view === 'conus') return [nws('CONUS radar (NWS)', 'CONUS')];
-    if (view === 'ne') return [nws('Northeast radar (NWS)', 'NORTHEAST')];
+    /* Precipitation type radar: MRMS reflectivity colored by MRMS precipitation type, drawn by php/ptype.php. */
+    var ptype = { title: 'Precipitation type radar, ' + WX.VIEW_NAMES[view] + ' (NOAA MRMS)', src: 'php/ptype.php?view=' + view, refresh: 300 };
+    if (view === 'conus') return [nws('CONUS radar (NWS)', 'CONUS'), ptype];
+    if (view === 'ne') return [nws('Northeast radar (NWS)', 'NORTHEAST'), ptype];
     return ['ENX', 'CXX', 'GYX'].map(function (site) {
       return { title: SITES[site].name + ' super-resolution base reflectivity (Iowa Environmental Mesonet)', draw: WX.drawRadarNow, site: site, refresh: 300, choiceKey: site,
         choices: [{ label: 'Current', draw: WX.drawRadarNow }, { label: 'Loop', draw: WX.drawRadarLoop }] };
-    });
+    }).concat([ptype]);
   };
 })();
