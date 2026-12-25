@@ -453,4 +453,196 @@
   WX.fetchJSON = function (url) {
     return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
   };
+  /* ---------- section jump menu ----------
+     A second row in the sticky header, under the page tabs, on every page.
+     Built from the page's own section headings, so new sections appear automatically.
+     Short labels come from JUMP_LABELS; a heading not listed there uses its own text
+     without a trailing parenthesis. data-jump="Label" on a heading overrides the label;
+     data-jump="skip" leaves a heading out. */
+  var JUMP_LABELS = {
+    'Watches, warnings and advisories (old wwa.gif style)': 'WWA map',
+    'Current hazards (NWS hazard colors, filled)': 'Current hazards',
+    'Power outages, New Hampshire and Vermont': 'Power outages',
+    'Power Outage - additional info': 'Outage links',
+    'NWS Graphical Hazardous Weather Outlook': 'Local offices',
+    'WPC Day 3-7 Hazards Outlook': 'WPC Day 3-7',
+    'SPC mesoscale discussions and current watches': 'SPC discussions and watches',
+    'SPC storm reports today': 'Storm reports',
+    'Day 1-3 chance of 4", 8", 12" snow and 0.25" ice, in the old WPC colors': 'Day 1-3 snow/ice chances',
+    'WPC Day 4-7 chance of 0.25" or more liquid equivalent of snow and sleet': 'WPC Day 4-7',
+    'Office storm total snow and ice maps (updated during winter events)': 'Office storm maps',
+    'WPC Winter Storm Severity Index': 'WSSI',
+    'WPC experimental Winter Storm Outlook': 'Winter Storm Outlook',
+    'WPC Excessive Rainfall Outlook': 'Excessive rainfall',
+    'NWS Gray daily briefing': 'Gray briefing'
+  };
+  function jumpLabel(h) {
+    if (h.dataset && h.dataset.jump && h.dataset.jump !== 'skip') return h.dataset.jump;
+    var t = (h.textContent || '').replace(/\s+/g, ' ').trim();
+    if (JUMP_LABELS[t]) return JUMP_LABELS[t];
+    return t.replace(/\s*\([^)]*\)\s*$/, '') || t;
+  }
+  function jumpId(el, label, used) {
+    if (el.id) return el.id;
+    var base = 'sec-' + (label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'section');
+    var id = base, n = 2;
+    while (used[id] || document.getElementById(id)) { id = base + '-' + n; n++; }
+    el.id = id;
+    return id;
+  }
+  function buildJumpMenu() {
+    var header = document.querySelector('header.top');
+    var main = document.querySelector('main');
+    if (!header || !main || header.querySelector('nav.sections')) return;
+    var items = [];
+    var status = document.getElementById('status-details');
+    if (status) items.push({ el: status, label: 'Status' });
+    var home = main.querySelector('.home-cols');
+    if (home) {
+      /* Overview: each card is a section. */
+      Array.prototype.forEach.call(home.querySelectorAll(':scope > section'), function (s) {
+        var h = s.querySelector('h2, h3');
+        if (!h || (h.dataset && h.dataset.jump === 'skip')) return;
+        items.push({ el: s, label: jumpLabel(h) });
+      });
+    } else {
+      /* Other pages: the h2/h3 headings in the page flow, below the page title (the first h2 in main). */
+      var heads = Array.prototype.filter.call(main.querySelectorAll('h2, h3'), function (h) {
+        return !h.closest('details, figure, .overlay');
+      });
+      var title = null;
+      for (var k = 0; k < heads.length; k++) if (heads[k].tagName === 'H2') { title = heads[k]; break; }
+      var before = items.length;
+      heads.forEach(function (h) {
+        if (h === title) return;
+        if (h.id === 'product-title') return; /* Forecast Text: the chosen product, not a section */
+        if (h.dataset && h.dataset.jump === 'skip') return;
+        items.push({ el: h, label: jumpLabel(h) });
+      });
+      /* A page with no sections under its title (Tropical, Forecast Text, Models): the title is its one section. */
+      if (items.length === before && title && !(title.dataset && title.dataset.jump === 'skip')) items.push({ el: title, label: jumpLabel(title) });
+    }
+    if (!items.length) return;
+    var used = {};
+    var nav = document.createElement('nav');
+    nav.className = 'sections';
+    nav.setAttribute('aria-label', 'Sections on this page');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    /* Jump highlight and landing correction. Maps above a section can finish loading after the
+       jump and push it down, so for a few seconds the target is brought back under the header
+       unless the reader scrolls. The clicked link stays highlighted while the page rests there. */
+    var pinToken = 0;
+    function pinJump(it) {
+      var token = ++pinToken;
+      pinned = it;
+      pinY = -1;
+      var start = Date.now(), fixes = 0, userMoved = false;
+      function user() { userMoved = true; }
+      window.addEventListener('wheel', user, { passive: true, once: true });
+      window.addEventListener('touchmove', user, { passive: true, once: true });
+      window.addEventListener('keydown', user, { once: true });
+      function wantTop() {
+        var m = parseFloat(getComputedStyle(it.el).scrollMarginTop) || 0;
+        var maxY = document.documentElement.scrollHeight - window.innerHeight;
+        var y = window.scrollY + it.el.getBoundingClientRect().top - m;
+        return Math.max(0, Math.min(maxY, y));
+      }
+      (function tick() {
+        if (token !== pinToken) return;
+        var age = Date.now() - start;
+        if (userMoved) { pinned = null; mark(); return; }
+        if (age > (reduce ? 300 : 900) && fixes < 4) {
+          var want = wantTop();
+          if (Math.abs(window.scrollY - want) > 3) {
+            fixes++;
+            window.scrollTo({ top: want, behavior: reduce ? 'auto' : 'smooth' });
+          }
+        }
+        if (age < 4000) { setTimeout(tick, 250); mark(); return; }
+        pinY = window.scrollY;
+        mark();
+        window.removeEventListener('wheel', user);
+        window.removeEventListener('touchmove', user);
+        window.removeEventListener('keydown', user);
+      })();
+      mark();
+    }
+    items.forEach(function (it) {
+      var id = jumpId(it.el, it.label, used);
+      used[id] = true;
+      it.id = id;
+      it.el.classList.add('jump-target');
+      var a = document.createElement('a');
+      a.href = '#' + id;
+      a.textContent = it.label;
+      a.addEventListener('click', function (e) {
+        e.preventDefault();
+        it.el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+        pinJump(it);
+        try { history.replaceState(null, '', '#' + id); } catch (err) {}
+      });
+      it.a = a;
+      nav.appendChild(a);
+    });
+    header.appendChild(nav);
+
+    function setOffset() {
+      document.documentElement.style.setProperty('--jump-offset', (header.offsetHeight + 10) + 'px');
+    }
+    setOffset();
+    window.addEventListener('resize', setOffset);
+    if (window.ResizeObserver) new ResizeObserver(setOffset).observe(header);
+
+    /* Highlight the section at the top of the view. */
+    var current = null, ticking = false, pinned = null, pinY = -1;
+    function mark() {
+      ticking = false;
+      var line = header.getBoundingClientRect().bottom + 14;
+      var idx = 0;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].el.getBoundingClientRect().top <= line) idx = i;
+      }
+      /* Sections side by side (Overview cards, Now cards): the first one in the row. */
+      var top = items[idx].el.getBoundingClientRect().top;
+      while (idx > 0 && Math.abs(items[idx - 1].el.getBoundingClientRect().top - top) < 4) idx--;
+      var doc = document.documentElement;
+      if (window.scrollY > 0 && window.innerHeight + window.scrollY >= doc.scrollHeight - 2 && !pinned) idx = items.length - 1;
+      var pick = items[idx];
+      /* A clicked link stays highlighted while the page rests where the jump left it. */
+      if (pinned) {
+        if (pinY < 0 || Math.abs(window.scrollY - pinY) <= 3) pick = pinned;
+        else pinned = null;
+      }
+      if (pick === current) return;
+      current = pick;
+      /* Narrow screens: keep the highlighted link in view in the sideways-scrolling row. */
+      if (nav.scrollWidth > nav.clientWidth + 1) {
+        var al = pick.a.offsetLeft, ar = al + pick.a.offsetWidth;
+        if (al < nav.scrollLeft) nav.scrollLeft = Math.max(0, al - 8);
+        else if (ar > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = ar - nav.clientWidth + 8;
+      }
+      items.forEach(function (it) {
+        if (it === current) { it.a.classList.add('here'); it.a.setAttribute('aria-current', 'true'); }
+        else { it.a.classList.remove('here'); it.a.removeAttribute('aria-current'); }
+      });
+    }
+    function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(mark); } }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    window.addEventListener('load', onScroll);
+    /* Content that loads later changes section positions. */
+    if (window.ResizeObserver) new ResizeObserver(onScroll).observe(main);
+    mark();
+
+    /* A link to a section (for example from another page) lands below the sticky header. */
+    var h = (location.hash || '').slice(1);
+    if (h && used[h]) {
+      var tgt = document.getElementById(h);
+      if (tgt) setTimeout(function () {
+        tgt.scrollIntoView({ block: 'start' });
+        pinJump(items.filter(function (it) { return it.id === h; })[0]);
+      }, 0);
+    }
+  }
+  buildJumpMenu();
 })();
