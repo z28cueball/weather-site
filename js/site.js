@@ -495,11 +495,15 @@
     var main = document.querySelector('main');
     if (!header || !main || header.querySelector('nav.sections')) return;
     var items = [];
-    var status = document.getElementById('status-details');
-    if (status) items.push({ el: status, label: 'Status' });
     var home = main.querySelector('.home-cols');
     if (home) {
-      /* Overview: each card is a section. */
+      /* Overview: sections above the cards (Upcoming hazards), then each card is a section. */
+      Array.prototype.forEach.call(main.children, function (el) {
+        if (el === home) return;
+        var h = /^H[23]$/.test(el.tagName) ? el : el.querySelector('h2, h3');
+        if (!h || (h.dataset && h.dataset.jump === 'skip')) return;
+        items.push({ el: el, label: jumpLabel(h) });
+      });
       Array.prototype.forEach.call(home.querySelectorAll(':scope > section'), function (s) {
         var h = s.querySelector('h2, h3');
         if (!h || (h.dataset && h.dataset.jump === 'skip')) return;

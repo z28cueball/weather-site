@@ -53,8 +53,7 @@ pre.text-product { font-family: "Courier New", Courier, monospace; font-size: 14
 table.plain { border-collapse: collapse; margin: 4px 0 10px 0; }
 table.plain th, table.plain td { border: 1px solid #888; padding: 3px 8px; text-align: left; vertical-align: top; }
 table.plain th { background: #eee; }
-.status-box { border: 2px solid #000; padding: 8px 10px; margin: 6px 0 10px 0; }
-.status-box .alert-line { margin: 2px 0; }
+.alert-line { margin: 2px 0; }
 .tag { display: inline-block; padding: 0 5px; border: 1px solid #000; margin-right: 6px; font-size: 13px; }
 ul.links { margin: 4px 0 10px 18px; padding: 0; }
 ul.links li { margin: 2px 0; }
@@ -72,12 +71,9 @@ td.home { font-weight: bold; }
 .outage-legend i { display: inline-block; width: 14px; height: 12px; border: 1px solid #666; margin-right: 4px; vertical-align: -1px; }
 .outage-legend i.home-key { border: 2px solid #003399; background: #fff; }
 
-details.status-details > summary { cursor: pointer; list-style-position: outside; margin-left: 18px; }
-details.status-details > summary h2 { display: inline; }
-
 .tag.tag-wwa { background: #000; border-color: #000; font-weight: bold; }
 
-/* Sticky header: page links and map view toggle stay at the top; the status box scrolls away. */
+/* Sticky header: page links and map view toggle stay at the top. */
 header.top { position: sticky; top: 0; z-index: 50; background: #fff; }
 
 /* Now page: every card the same size. */
@@ -121,7 +117,6 @@ figure.thumb figcaption { font-size: 13px; padding: 5px 8px; border-top: 1px sol
 figure.placeholder { border-style: dashed; }
 figure.placeholder .thumb-img { background: #f4f4f4; }
 
-.status-box { border: 1px solid #999; padding: 10px 12px; }
 table.plain th, table.plain td { border: 1px solid #bbb; padding: 3px 8px; }
 table.plain th { background: #f0f0f0; }
 
@@ -162,3 +157,30 @@ nav.sections a.here { color: #000; border-bottom-color: #000; }
   nav.sections a { flex: 0 0 auto; padding-left: 6px; padding-right: 6px; }
   nav.sections a:first-child { padding-left: 0; }
 }
+
+/* Current alerts strip: one static line in the sticky header, under the section jump menu, on every page. */
+.alert-strip { flex: 1 0 100%; display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; gap: 2px 16px; margin-top: 2px; padding-top: 5px; border-top: 1px solid #e4e4e4; font-size: 13.5px; line-height: 1.5; min-height: 1.5em; box-sizing: content-box; }
+.alert-strip .as-group { display: inline-flex; align-items: center; gap: 4px 8px; white-space: nowrap; }
+.alert-strip .as-county { font-weight: 600; color: #222; }
+.alert-strip a.as-alert { display: inline-flex; align-items: center; gap: 0; color: #333; text-decoration: none; white-space: nowrap; }
+.alert-strip a.as-alert:hover .as-until { text-decoration: underline; }
+.alert-strip .tag { margin-right: 5px; }
+.alert-strip .as-none { color: #666; white-space: nowrap; }
+.alert-strip::-webkit-scrollbar { display: none; }
+@media (max-width: 700px) {
+  .alert-strip { -webkit-overflow-scrolling: touch; }
+}
+
+/* Now: station line and the text of the alerts for Sullivan and Windsor. */
+.place-line { margin: 2px 0 6px 0; }
+.county-alerts { margin: 0 0 6px 0; }
+.county-alerts h3 { margin-top: 6px; }
+.county-alert { margin: 6px 0 10px 0; }
+pre.alert-text { margin: 4px 0 0 0; font-size: 13.5px; }
+
+/* Overview: Upcoming hazards, the first section. */
+section.upcoming { border: 1px solid #c4c4c4; padding: 8px 12px 10px 12px; margin: 0 0 14px 0; }
+section.upcoming h2 { margin-top: 2px; border-bottom: 1px solid #e0e0e0; }
+ul.hazard-lines { margin: 4px 0 2px 18px; padding: 0; }
+ul.hazard-lines li { margin: 3px 0; }
+.hazard-missing { color: #555; font-size: 13.5px; margin-top: 4px; }

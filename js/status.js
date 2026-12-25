@@ -1,134 +1,375 @@
-
+/* Current alerts strip (every page), the alert text on Now, the "At my place" line on Now,
+   and the Upcoming hazards section on Overview. Plain client-side JS, no libraries. */
 (function () {
+  'use strict';
   var WX = window.WX;
   /* Reference areas: Sullivan County NH and Windsor County VT, treated equally.
      Sullivan: forecast zone NHZ007, county NHC019 (FIPS 33019), office GYX.
      Windsor: forecast zones VTZ020 (Western Windsor) and VTZ021 (Eastern Windsor), county VTC027 (FIPS 50027), office BTV.
      Verified against api.weather.gov on Dec 23 2026. */
   var AREAS = [
-    { name: 'Sullivan County NH', zones: ['NHZ007'], county: 'NHC019', fips: '33019' },
-    { name: 'Windsor County VT', zones: ['VTZ020', 'VTZ021'], county: 'VTC027', fips: '50027' }
+    { name: 'Sullivan County NH', short: 'Sullivan', zones: ['NHZ007'], county: 'NHC019', fips: '33019' },
+    { name: 'Windsor County VT', short: 'Windsor', zones: ['VTZ020', 'VTZ021'], county: 'VTC027', fips: '50027' }
   ];
   /* Path to the Cumulus realtime.txt file, relative to the web root (same server). */
   var REALTIME_PATH = '/realtime.txt';
 
-  function fmt(t) { if (!t) return ''; var d = new Date(t); return d.toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}); }
-  var status = document.getElementById('status');
-
-  /* Alert type tag. Types drawn on the Now map get that map's color as text on black; other types keep the plain tag. */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
+  function fmt(t) { if (!t) return ''; var d = new Date(t); return d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+
+  /* Alert type tag. Types drawn on the Now WWA map get that map's color as text on black; other types keep the plain tag. */
   function tagHTML(event) {
     var st = WX.WWA_STYLE && WX.WWA_STYLE[event];
     return st ? '<span class="tag tag-wwa" style="color:' + st.color + '">' + esc(event) + '</span>'
               : '<span class="tag">' + esc(event) + '</span>';
   }
 
+  /* Indexes into AREAS of the reference counties an alert covers. */
   function alertAreas(p) {
     var ugc = (p.geocode && p.geocode.UGC) || [];
     var same = (p.geocode && p.geocode.SAME) || [];
-    return AREAS.filter(function (a) {
-      return ugc.some(function (u, i) {
+    var out = [];
+    AREAS.forEach(function (a, ai) {
+      var hit = ugc.some(function (u, i) {
         if (a.zones.indexOf(u) >= 0 || u === a.county) return true;
         return u.charAt(2) === 'C' && same[i] && same[i].slice(-5) === a.fips;
       });
-    }).map(function (a) { return a.name; });
+      if (hit) out.push(ai);
+    });
+    return out;
   }
-  function areaGeoms() {
-    return AREAS.map(function (a) { var f = WX.countyFeature(a.fips); return { name: a.name, geom: f ? f.geometry : null }; });
+  function areaLabel(idx) {
+    if (idx.length === 2) return AREAS[0].short + ' and ' + AREAS[1].short;
+    return AREAS[idx[0]].short;
   }
-  /* Highest outlook category whose area overlaps each county. rank: higher = more serious. */
-  function outlookOver(fc, labelOf, rankOf, keyOf) {
-    return areaGeoms().map(function (a) {
-      if (!fc) return a.name.replace(' County', '') + ': unavailable';
-      var best = null, bestRank = -1;
-      (fc.features || []).forEach(function (f) {
-        var lab = labelOf(f.properties); var key = keyOf ? keyOf(f.properties) : lab;
-        if (!lab || !a.geom) return;
-        if (WX.geometriesOverlap(a.geom, f.geometry)) { var r = rankOf(key); if (r > bestRank) { bestRank = r; best = lab; } }
-      });
-      return a.name.replace(' County', '') + ': ' + (best || 'none');
-    }).join(' &nbsp;|&nbsp; ');
+  function alertAnchor(p) {
+    var m = /([0-9a-f]{40})\.(\d+)\.(\d+)$/.exec(p.id || '');
+    return 'alert-' + (m ? m[1].slice(0, 12) + '-' + m[2] + '-' + m[3] : String(p.id || '').replace(/[^A-Za-z0-9]+/g, '-'));
   }
-  var SPC_RANK = { TSTM: 1, MRGL: 2, SLGT: 3, ENH: 4, MDT: 5, HIGH: 6 };
-  function eroRank(l) { l = (l || '').toUpperCase(); return l.indexOf('HIGH') === 0 ? 4 : l.indexOf('MODERATE') === 0 ? 3 : l.indexOf('SLIGHT') === 0 ? 2 : l.indexOf('MARGINAL') === 0 ? 1 : 0; }
+  function endTime(p) { return p.ends || p.expires || ''; }
 
-  /* "At my place" line from Cumulus realtime.txt. Hidden quietly if the file can't be read. */
+  /* Local alerts, one entry per alert, in the order: both counties, Sullivan only, Windsor only; within that, sooner end first. */
+  function localAlerts(fc) {
+    var seen = {}, list = [];
+    ((fc && fc.features) || []).forEach(function (f) {
+      var p = f.properties || {};
+      var areas = alertAreas(p);
+      if (!areas.length) return;
+      var key = p.id || (p.event + '|' + endTime(p));
+      if (seen[key]) return;
+      seen[key] = true;
+      list.push({ p: p, areas: areas, anchor: alertAnchor(p) });
+    });
+    list.forEach(function (a, i) { a.order = i; });
+    list.sort(function (a, b) {
+      var ga = a.areas.length === 2 ? 1 : a.areas[0], gb = b.areas.length === 2 ? 1 : b.areas[0];
+      if (a.areas.length === 2) ga = 0.5;
+      if (b.areas.length === 2) gb = 0.5;
+      /* Sullivan only (0), both (0.5), Windsor only (1) */
+      if (ga !== gb) return ga - gb;
+      var ta = Date.parse(endTime(a.p)) || 0, tb = Date.parse(endTime(b.p)) || 0;
+      return ta - tb || a.order - b.order;
+    });
+    return list;
+  }
+
+  /* ---------- current alerts strip: one static line in the sticky header, under the section jump menu ---------- */
+  function buildStrip() {
+    var header = document.querySelector('header.top');
+    if (!header || document.getElementById('alert-strip')) return null;
+    var strip = document.createElement('div');
+    strip.className = 'alert-strip';
+    strip.id = 'alert-strip';
+    strip.setAttribute('role', 'region');
+    strip.setAttribute('aria-label', 'Current alerts for Sullivan and Windsor');
+    var nav = header.querySelector('nav.sections');
+    if (nav) header.insertBefore(strip, nav.nextSibling); else header.appendChild(strip);
+    return strip;
+  }
+  function renderStrip(strip, fc) {
+    var onNow = /(^|\/)now\.html$/.test(location.pathname) || !!document.getElementById('county-alerts');
+    if (!fc) {
+      strip.innerHTML = '<span class="as-none">Alerts not available</span>';
+      return;
+    }
+    var list = localAlerts(fc);
+    if (!list.length) {
+      strip.innerHTML = '<span class="as-none">No alerts for Sullivan or Windsor</span>';
+      return;
+    }
+    var html = '', group = null;
+    list.forEach(function (a) {
+      var g = a.areas.join(',');
+      if (g !== group) {
+        if (group !== null) html += '</span>';
+        html += '<span class="as-group"><span class="as-county">' + esc(areaLabel(a.areas)) + ':</span>';
+        group = g;
+      }
+      var end = endTime(a.p);
+      html += '<a class="as-alert" href="' + (onNow ? '' : 'now.html') + '#' + a.anchor + '">' + tagHTML(a.p.event) +
+        (end ? '<span class="as-until">until ' + esc(fmt(end)) + '</span>' : '') + '</a>';
+    });
+    if (group !== null) html += '</span>';
+    strip.innerHTML = html;
+  }
+
+  /* ---------- Now: full text of the alerts for the two counties ---------- */
+  function renderAlertText(fc) {
+    var box = document.getElementById('county-alert-text');
+    if (!box) return;
+    if (!fc) { box.innerHTML = '<div class="alert-line">Alerts not available.</div>'; return; }
+    var list = localAlerts(fc);
+    if (!list.length) { box.innerHTML = '<div class="alert-line">No alerts for Sullivan or Windsor.</div>'; return; }
+    box.innerHTML = list.map(function (a) {
+      var p = a.p;
+      var when = (p.onset || p.effective ? 'from ' + fmt(p.onset || p.effective) + ' ' : '') + (endTime(p) ? 'until ' + fmt(endTime(p)) : '');
+      return '<div class="county-alert jump-target" id="' + a.anchor + '">' +
+        '<div class="alert-line">' + tagHTML(p.event) + '<b>' + esc(areaLabel(a.areas)) + '</b>' + (when ? ' &nbsp;' + esc(when) : '') + '</div>' +
+        (p.headline ? '<div class="alert-line">' + esc(p.headline) + '</div>' : '') +
+        '<pre class="text-product alert-text">' + esc(p.description || '') + (p.instruction ? '\n\n' + esc(p.instruction) : '') + '</pre>' +
+        '</div>';
+    }).join('');
+    /* A link to one alert (from the strip) lands below the sticky header. */
+    var h = (location.hash || '').slice(1);
+    var tgt = h && document.getElementById(h);
+    if (tgt && tgt.classList.contains('county-alert')) setTimeout(function () { tgt.scrollIntoView({ block: 'start' }); }, 0);
+  }
+
+  /* ---------- Now: "At my place" line from Cumulus realtime.txt. Hidden quietly if the file can't be read. ---------- */
   function placeLine() {
-    return fetch(REALTIME_PATH, { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) return '';
+    var el = document.getElementById('at-my-place');
+    if (!el) return;
+    fetch(REALTIME_PATH, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
       return r.text();
     }).then(function (t) {
       var f = (t || '').trim().split(/\s+/);
-      if (f.length < 19 || !/^\d+\/\d+\/\d+$/.test(f[0])) return '';
+      if (f.length < 19 || !/^\d+\/\d+\/\d+$/.test(f[0])) return;
       var tu = '\u00b0' + f[14], pu = f[15];
       var trend = parseFloat(f[18]);
       var trendTxt = isNaN(trend) ? '' : ', ' + (trend > 0 ? 'rising' : trend < 0 ? 'falling' : 'steady') + ' (' + (f[18].charAt(0) === '+' || f[18].charAt(0) === '-' ? '' : (trend > 0 ? '+' : '')) + f[18] + ' ' + pu + ')';
       var d = f[0].split('/');
-      return '<div class="alert-line" id="at-my-place"><b>At my place (Charlestown):</b> ' + f[2] + tu + ', humidity ' + f[3] + '%, dew point ' + f[4] + tu +
-        ', pressure ' + f[10] + ' ' + pu + trendTxt + '. As of ' + d[1] + '/' + d[0] + '/' + d[2] + ' ' + f[1].slice(0, 5) + '.</div>';
-    }).catch(function () { return ''; });
+      el.innerHTML = '<b>At my place (Charlestown):</b> ' + esc(f[2] + tu) + ', humidity ' + esc(f[3]) + '%, dew point ' + esc(f[4] + tu) +
+        ', pressure ' + esc(f[10] + ' ' + pu) + esc(trendTxt) + '. As of ' + esc(d[1] + '/' + d[0] + '/' + d[2] + ' ' + f[1].slice(0, 5)) + '.';
+      el.hidden = false;
+    }).catch(function () {});
   }
 
-  Promise.all([
-    WX.getAlerts(),
-    WX.fetchJSON('https://www.spc.noaa.gov/products/outlook/day1otlk_cat.lyr.geojson').catch(function(){return null;}),
-    WX.fetchJSON('https://www.spc.noaa.gov/products/outlook/day2otlk_cat.lyr.geojson').catch(function(){return null;}),
-    WX.fetchJSON('https://www.spc.noaa.gov/products/outlook/day3otlk_cat.lyr.geojson').catch(function(){return null;}),
-    WX.getERO(1), WX.getERO(2), WX.getERO(3),
-    placeLine()
-  ]).then(function (r) {
-    var all = r[0].features || [];
-    var html = '';
-    html += r[7];
-    AREAS.forEach(function (a) {
-      var list = all.filter(function (f) { return alertAreas(f.properties).indexOf(a.name) >= 0; });
-      html += '<h3' + (html === '' ? ' style="margin-top:0"' : '') + '>Active alerts for ' + a.name + ' (' + a.zones.join(', ') + ')</h3>';
-      if (!list.length) html += '<div class="alert-line">None.</div>';
-      list.forEach(function (f) {
-        var p = f.properties;
-        html += '<div class="alert-line">' + tagHTML(p.event) + (p.onset ? 'from ' + fmt(p.onset) + ' ' : '') + (p.ends || p.expires ? 'until ' + fmt(p.ends || p.expires) : '') + '</div>';
+  /* ---------- Overview: Upcoming hazards ---------- */
+  function areaGeoms() {
+    return AREAS.map(function (a) { var f = WX.countyFeature(a.fips); return f ? f.geometry : null; });
+  }
+  /* For each county: the feature property set with the highest rank whose area overlaps the county, or null. */
+  function bestOver(features, rankOf) {
+    var geoms = areaGeoms();
+    return geoms.map(function (g) {
+      var best = null, bestRank = 0;
+      if (!g) return undefined;
+      (features || []).forEach(function (f) {
+        if (!f.geometry) return;
+        var r = rankOf(f.properties || {});
+        if (!(r > bestRank)) return;
+        if (WX.geometriesOverlap(g, f.geometry)) { bestRank = r; best = f.properties; }
       });
+      return best;
     });
-    var localIds = {};
-    all.forEach(function (f) { if (alertAreas(f.properties).length) localIds[f.properties.id] = true; });
-    // nearby: alerts whose zones/counties are in the NWS offices around Sullivan and Windsor counties
-    var near = {};
-    all.forEach(function (f) {
-      var p = f.properties;
-      if (localIds[p.id]) return;
-      var ugc = (p.geocode && p.geocode.UGC) || [];
-      var cwaHit = ugc.some(function (u, i) {
-        if (u.charAt(2) !== 'C') return false;
-        var s = ((p.geocode && p.geocode.SAME) || [])[i];
-        var c = s ? WX.countyFeature(s.slice(-5)) : null;
-        return c && ['GYX','BTV','BOX','ALY'].indexOf(c.properties.cwa) >= 0;
-      });
-      var officeHit = /Gray ME|Burlington VT|Boston|Taunton|Albany NY/.test(p.senderName || '');
-      if (cwaHit || officeHit) near[p.event] = (near[p.event] || 0) + 1;
-    });
-    var nk = Object.keys(near);
-    html += '<h3>Other alerts from nearby offices (GYX, BTV, BOX, ALY)</h3>';
-    html += nk.length ? '<div class="alert-line">' + nk.map(function (k) { return tagHTML(k) + '(' + near[k] + ')'; }).join(', ') + '</div>' : '<div class="alert-line">None.</div>';
-    html += '<h3>SPC convective outlook over Sullivan County NH and Windsor County VT</h3><div class="alert-line">';
-    var spc = [];
-    [1,2,3].forEach(function (i, idx) {
-      spc.push('Day ' + (idx+1) + ': ' + outlookOver(r[i], function (p) { return SPC_RANK[p.LABEL] ? (p.LABEL2 || p.LABEL) : null; }, function (k) { return SPC_RANK[k] || 0; }, function (p) { return p.LABEL; }));
-    });
-    html += spc.join('<br>') + '</div>';
-    var ero = [], eroLive = true;
-    for (var d = 1; d <= 3; d++) {
-      var res = r[3 + d];
-      if (!res.live) eroLive = false;
-      ero.push('Day ' + d + ': ' + outlookOver(res.fc, function (p) { return eroRank(p.OUTLOOK) ? p.OUTLOOK : null; }, eroRank));
-    }
-    html += '<h3>WPC excessive rainfall outlook over Sullivan County NH and Windsor County VT' + (eroLive ? '' : ' (saved snapshot)') + '</h3><div class="alert-line">' + ero.join('<br>') + '</div>';
-    status.innerHTML = html;
-  }).catch(function (e) { status.textContent = 'Could not load alert data: ' + e.message; });
+  }
+  /* County wording for one result: combined when both counties have the same value. valueOf returns a string or null. */
+  function countyParts(best, valueOf) {
+    var v = best.map(function (b) { return b ? valueOf(b) : null; });
+    if (best[0] === undefined || best[1] === undefined) return null;
+    if (v[0] && v[1] && v[0] === v[1]) return [{ text: v[0], who: AREAS[0].short + ' and ' + AREAS[1].short }];
+    var out = [];
+    if (v[0]) out.push({ text: v[0], who: AREAS[0].short });
+    if (v[1]) out.push({ text: v[1], who: AREAS[1].short });
+    return out;
+  }
 
-  /* Overview page thumbnails. They follow the sitewide map view toggle in the header.
+  /* Day N is the Nth day counting today (America/New_York) as Day 1. */
+  function nyToday() {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' })
+      .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+    return Date.UTC(+p.year, +p.month - 1, +p.day, 12);
+  }
+  var WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dayDate(n) { return new Date(nyToday() + (n - 1) * 86400000); }
+  function dateText(d) { return WD[d.getUTCDay()] + ', ' + MON[d.getUTCMonth()] + ' ' + d.getUTCDate(); }
+  function dayLabel(n) { return 'Day ' + n + ' (' + dateText(dayDate(n)) + ')'; }
+  function dayOfDate(s) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || '');
+    if (!m) return null;
+    return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3], 12) - nyToday()) / 86400000) + 1;
+  }
+
+  var SPC_RANK = { TSTM: 1, MRGL: 2, SLGT: 3, ENH: 4, MDT: 5, HIGH: 6 };
+  var SPC_NAME = { TSTM: 'general thunderstorms', MRGL: 'marginal risk', SLGT: 'slight risk', ENH: 'enhanced risk', MDT: 'moderate risk', HIGH: 'high risk' };
+  function eroRank(l) { l = (l || '').toUpperCase(); return l.indexOf('HIGH') === 0 ? 4 : l.indexOf('MODERATE') === 0 ? 3 : l.indexOf('SLIGHT') === 0 ? 2 : l.indexOf('MARGINAL') === 0 ? 1 : 0; }
+  var ERO_NAME = { 1: 'marginal risk', 2: 'slight risk', 3: 'moderate risk', 4: 'high risk' };
+  var WSSI_RANK = { 'WINTER WEATHER AREA': 1, 'MINOR': 2, 'MODERATE': 3, 'MAJOR': 4, 'EXTREME': 5 };
+  var WSSI_NAME = { 1: 'winter weather area', 2: 'minor impacts', 3: 'moderate impacts', 4: 'major impacts', 5: 'extreme impacts' };
+  function wsoRank(outlook) { var m = /^\s*(10|30|50|80)%/.exec(outlook || ''); return m ? +m[1] : 0; }
+  var WSO_BAND = { 10: '10-30%', 30: '30-50%', 50: '50-80%', 80: 'more than 80%' };
+  var D47_BAND = { 10: '10-30%', 30: '30-50%', 50: '50-70%', 70: '70-90%', 90: '90% or more' };
+  /* Day 1-3 chance maps, old WPC colors: slight at least 10%, moderate at least 40%, high at least 70%. */
+  function pppBand(v) { return v >= 0.70 ? 'at least 70%' : v >= 0.40 ? 'at least 40%' : v >= 0.10 ? 'at least 10%' : null; }
+  var PPP_PRODS = [['pw24ige4p00', '4" or more of snow'], ['pw24ige8p00', '8" or more of snow'], ['pw24ige12p0', '12" or more of snow'], ['pz24ige0p25', '0.25" or more of ice']];
+
+  function getJSON(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) { if (!j || typeof j !== 'object') throw new Error('bad data'); return j; });
+  }
+  function snapshot(fc) { return fc ? Promise.resolve(fc) : Promise.reject(new Error('no snapshot')); }
+
+  /* WSO: polygons when their issue time is current; otherwise WPC's current PNG, sampled over the counties by php/wsocounty.php.
+     Same choice as the Winter Storm Outlook maps (WX.drawWSO). */
+  function wsoTime(s) {
+    var M = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    var m = /(\d{2})(\d{2})Z\s+\w{3}\s+(\w{3})\s+(\d{1,2})\s+(\d{4})/.exec(s || '');
+    if (!m || M[m[3].toLowerCase()] === undefined) return null;
+    return Date.UTC(+m[5], M[m[3].toLowerCase()], +m[4], +m[1], +m[2]);
+  }
+  var wsoImgSample = null;
+  function wsoDay(type, day) {
+    var poly = getJSON('php/winteroutlook.php?type=' + type + '&day=' + day).catch(function () { return null; });
+    var info = getJSON('php/wsoimg.php?type=' + type + '&day=' + day + '&status=1').catch(function () { return null; });
+    return Promise.all([poly, info]).then(function (a) {
+      var fc = a[0], info = a[1];
+      var f0 = fc && fc.features && fc.features[0];
+      var pt = f0 ? wsoTime(f0.properties.issue_time) : null;
+      var it = info ? wsoTime(info.issue_time) : null;
+      var useImage = info && (!fc || pt === null || (it !== null && pt < it));
+      if (!useImage && fc) {
+        var best = bestOver(fc.features, function (p) { return wsoRank(p.outlook); });
+        return best.map(function (b) { return b ? wsoRank(b.outlook) : (b === undefined ? undefined : 0); });
+      }
+      if (!wsoImgSample) wsoImgSample = getJSON('php/wsocounty.php');
+      return wsoImgSample.then(function (s) {
+        var row = s[type] && s[type][day];
+        if (!row) throw new Error('no image sample');
+        return AREAS.map(function (ar) { return row[ar.fips] === null || row[ar.fips] === undefined ? undefined : row[ar.fips]; });
+      }, function (e) {
+        if (fc) {
+          var best = bestOver(fc.features, function (p) { return wsoRank(p.outlook); });
+          return best.map(function (b) { return b ? wsoRank(b.outlook) : (b === undefined ? undefined : 0); });
+        }
+        throw e;
+      });
+    });
+  }
+
+  function upcomingHazards() {
+    var box = document.getElementById('upcoming-hazards');
+    if (!box) return;
+    var lines = [];   /* {day, sub, order, html} */
+    var missing = [];
+    var jobs = [];
+    function add(day, sub, order, text, who, href) {
+      lines.push({ day: day, sub: sub, order: order, html: '<a href="' + href + '">' + esc(dayLabel(day) + ': ' + text) + '</a>, ' + esc(who) });
+    }
+    /* parts: [{text, who}], one line per distinct text */
+    function addParts(day, sub, order, parts, href) {
+      (parts || []).forEach(function (pt) { add(day, sub, order, pt.text, pt.who, href); });
+    }
+
+    /* SPC convective outlook, Days 1-3 */
+    [1, 2, 3].forEach(function (d) {
+      jobs.push(WX.fetchJSON('https://www.spc.noaa.gov/products/outlook/day' + d + 'otlk_cat.lyr.geojson').then(function (fc) {
+        var best = bestOver(fc.features, function (p) { return SPC_RANK[p.LABEL] || 0; });
+        addParts(d, 0, d, countyParts(best, function (p) { return SPC_NAME[p.LABEL] + ' of severe thunderstorms (SPC Day ' + d + ')'; }), 'severe.html#g-spc');
+      }).catch(function () { missing.push('SPC Day ' + d + ' convective outlook'); }));
+    });
+    /* WPC excessive rainfall outlook, Days 1-3 */
+    [1, 2, 3].forEach(function (d) {
+      jobs.push(WX.getERO(d).then(function (res) {
+        var best = bestOver(res.fc.features, function (p) { return eroRank(p.OUTLOOK); });
+        addParts(d, 1, d, countyParts(best, function (p) { return ERO_NAME[eroRank(p.OUTLOOK)] + ' of excessive rainfall (WPC Day ' + d + ' ERO)'; }), 'flood.html#sec-excessive-rainfall');
+      }).catch(function () { missing.push('WPC Day ' + d + ' excessive rainfall outlook'); }));
+    });
+    /* WPC Day 1-3 winter chances */
+    jobs.push(getJSON('php/pppcounty.php').then(function (s) {
+      var bad = false;
+      [1, 2, 3].forEach(function (d) {
+        PPP_PRODS.forEach(function (pr, pi) {
+          var row = s.days && s.days[d] && s.days[d][pr[0]];
+          if (!row) { bad = true; return; }
+          var best = AREAS.map(function (a) { var v = row[a.fips]; return v === null || v === undefined ? undefined : { band: pppBand(v) }; });
+          addParts(d, 2, pi, countyParts(best, function (b) { return b.band ? b.band + ' chance of ' + pr[1] + ' (WPC Day 1-3 snow/ice chances)' : null; }), 'winter.html#sec-day-1-3-snow-ice-chances');
+        });
+      });
+      if (bad) missing.push('WPC Day 1-3 snow/ice chances');
+    }).catch(function () { missing.push('WPC Day 1-3 snow/ice chances'); }));
+    /* WPC Winter Storm Severity Index, Days 1-3 */
+    [1, 2, 3].forEach(function (d) {
+      jobs.push(getJSON('php/wssi.php?day=' + d).catch(function () { return snapshot(null); }).then(function (fc) {
+        var best = bestOver(fc.features, function (p) { return WSSI_RANK[String(p.impact || '').toUpperCase()] || 0; });
+        addParts(d, 3, d, countyParts(best, function (p) { return WSSI_NAME[WSSI_RANK[String(p.impact).toUpperCase()]] + ' (WSSI Day ' + d + ')'; }), 'winter.html#sec-wssi');
+      }).catch(function () {
+        return fetch('data/wssi_day' + d + '.json').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (fc) {
+          var best = bestOver(fc.features, function (p) { return WSSI_RANK[String(p.impact || '').toUpperCase()] || 0; });
+          addParts(d, 3, d, countyParts(best, function (p) { return WSSI_NAME[WSSI_RANK[String(p.impact).toUpperCase()]] + ' (WSSI Day ' + d + ')'; }), 'winter.html#sec-wssi');
+        });
+      }).catch(function () { missing.push('WSSI Day ' + d); }));
+    });
+    /* WPC experimental Winter Storm Outlook, snow and ice, Days 1-4 */
+    [['snow', 'snow'], ['ice', 'freezing rain']].forEach(function (t, ti) {
+      [1, 2, 3, 4].forEach(function (d) {
+        jobs.push(wsoDay(t[0], d).then(function (cats) {
+          var best = cats.map(function (c) { return c === undefined ? undefined : { cat: c }; });
+          addParts(d, 4, ti, countyParts(best, function (b) {
+            return b.cat >= 10 ? (b.cat === 80 ? WSO_BAND[80] : WSO_BAND[b.cat]) + ' chance of ' + t[1] + ' exceeding local Winter Storm Warning criteria (WPC Winter Storm Outlook Day ' + d + ')' : null;
+          }), 'winter.html#sec-winter-storm-outlook');
+        }).catch(function () { missing.push('WPC Winter Storm Outlook ' + t[1] + ' Day ' + d); }));
+      });
+    });
+    /* WPC Day 4-7 Winter Weather Outlook */
+    [4, 5, 6, 7].forEach(function (d) {
+      jobs.push(getJSON('php/winterd47.php?day=' + d).then(function (fc) {
+        var best = bestOver(fc.features, function (p) { return D47_BAND[p.prob] ? +p.prob : 0; });
+        addParts(d, 5, d, countyParts(best, function (p) { return D47_BAND[p.prob] + ' chance of 0.25" or more liquid equivalent of snow and sleet (WPC Day 4-7)'; }), 'winter.html#sec-wpc-day-4-7');
+      }).catch(function () { missing.push('WPC Day ' + d + ' Winter Weather Outlook'); }));
+    });
+    /* WPC Day 3-7 Hazards Outlook */
+    jobs.push(getJSON('php/hazards37.php').then(function (fc) {
+      if (fc.missing && fc.missing.length) missing.push('WPC Day 3-7 Hazards Outlook (' + fc.missing.join(', ') + ')');
+      var geoms = areaGeoms();
+      var groups = {};
+      (fc.features || []).forEach(function (f) {
+        var hit = [];
+        geoms.forEach(function (g, i) { if (g && f.geometry && WX.geometriesOverlap(g, f.geometry)) hit.push(i); });
+        if (!hit.length) return;
+        var p = f.properties;
+        var sd = dayOfDate(p.start), ed = dayOfDate(p.end);
+        if (sd === null) return;
+        if (ed === null || ed < sd) ed = sd;
+        var key = p.hazard + '|' + sd + '|' + ed;
+        var grp = groups[key] || (groups[key] = { hazard: p.hazard, sd: sd, ed: ed, hit: [] });
+        hit.forEach(function (i) { if (grp.hit.indexOf(i) < 0) grp.hit.push(i); });
+      });
+      Object.keys(groups).forEach(function (k) {
+        var g = groups[k];
+        g.hit.sort();
+        var who = g.hit.length === 2 ? AREAS[0].short + ' and ' + AREAS[1].short : AREAS[g.hit[0]].short;
+        var label = dayLabel(g.sd) + (g.ed !== g.sd ? ' to ' + dayLabel(g.ed) : '');
+        lines.push({ day: g.sd, sub: 6, order: 0, html: '<a href="outlooks.html#sec-wpc-day-3-7">' + esc(label + ': ' + g.hazard + ' (WPC Day 3-7 Hazards Outlook)') + '</a>, ' + esc(who) });
+      });
+    }).catch(function () { missing.push('WPC Day 3-7 Hazards Outlook'); }));
+
+    Promise.all(jobs.map(function (j) { return j.catch(function () {}); })).then(function () {
+      lines.sort(function (a, b) { return a.day - b.day || a.sub - b.sub || a.order - b.order; });
+      var html = '';
+      if (lines.length) html += '<ul class="hazard-lines">' + lines.map(function (l) { return '<li>' + l.html + '</li>'; }).join('') + '</ul>';
+      else if (!missing.length) html += '<div class="hazard-none">No hazards in the outlooks for Sullivan or Windsor through Day 7.</div>';
+      if (missing.length) html += '<div class="hazard-missing">(' + esc(missing.join(', ')) + ' not available)</div>';
+      box.innerHTML = html;
+    });
+  }
+
+  /* ---------- Overview page thumbnails. They follow the sitewide map view toggle in the header.
      Local shows the Local extent, except the WWA map, which stays at the Northeast extent; radar: Local shows Albany KENX, Burlington KCXX and Gray KGYX,
      Northeast shows Northeast radar, Nationwide shows CONUS radar.
-     The tropical (NHC) thumbnail is national only and does not change. */
+     The tropical (NHC) thumbnail is national only and does not change. ---------- */
   function overviewThumbs(view) {
     var neView = view === 'conus' ? 'conus' : 'ne'; /* WWA stays at the Northeast extent on Local */
     var lView = view; /* Local shows the Local extent */
@@ -146,6 +387,17 @@
       { title: 'WPC Day 1 Excessive Rainfall Outlook, ' + WX.VIEW_NAMES[lView], draw: WX.drawERO, day: 1, region: lView }
     ]);
   }
+
+  var strip = buildStrip();
+  if (strip) WX.getAlerts().then(function (fc) {
+    renderStrip(strip, fc);
+    renderAlertText(fc);
+  }).catch(function () {
+    renderStrip(strip, null);
+    renderAlertText(null);
+  });
+  placeLine();
+  upcomingHazards();
   if (document.querySelector('.home-cols')) WX.onView(overviewThumbs);
   if (document.getElementById('g-brief')) WX.fillGrid(document.getElementById('g-brief'), [
     { title: 'NWS Gray daily decision support briefing', src: 'https://www.weather.gov/images/gyx/WxStory/WeatherStory1.png', href: 'https://www.weather.gov/gyx/EMhome', refresh: 1800 }
@@ -153,28 +405,4 @@
   if (document.getElementById('g-tropical')) WX.fillGrid(document.getElementById('g-tropical'), [
     { title: 'NHC 7-Day Tropical Weather Outlook, Atlantic', src: 'https://www.nhc.noaa.gov/xgtwo/two_atl_7d0.png' }
   ]);
-
-})();
-
-
-/* Collapsible status box. Starts expanded. If collapsed, it stays collapsed while moving between
-   pages in the same visit (sessionStorage wxstatuscollapsed). A reload or a new visit starts expanded:
-   sessionStorage survives a reload, so it is cleared when the page load is a reload. */
-(function () {
-  var d = document.getElementById('status-details');
-  try { localStorage.removeItem('wxstatusopen'); } catch (e) {}
-  if (!d) return;
-  var KEY = 'wxstatuscollapsed';
-  var reload = false;
-  try {
-    var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
-    reload = !!nav && nav.type === 'reload';
-  } catch (e) {}
-  try {
-    if (reload) sessionStorage.removeItem(KEY);
-    else if (sessionStorage.getItem(KEY) === '1') d.open = false;
-  } catch (e) {}
-  d.addEventListener('toggle', function () {
-    try { sessionStorage.setItem(KEY, d.open ? '0' : '1'); } catch (e) {}
-  });
 })();
