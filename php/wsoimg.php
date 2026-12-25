@@ -9,8 +9,9 @@
      -> JSON {issue_time, valid_time, cats} from WPC's wso_last_update.txt and wso_valid_dN.txt;
         cats lists the probability categories present (10, 30, 50, 80) for the legend.
    Sources: https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_sn_dN.png and WSO_ice_dN.png
-     5000x3717 RGBA, transparent except the colored cells; placed by WPC's page as EPSG:4326
-     (linear longitude/latitude) over xmin -125.811668332, ymin 24.714103649, xmax -64.964629385, ymax 57.560767331.
+     5000x3717 RGBA, transparent except the colored cells; placed by WPC's Leaflet page as an image overlay
+     over the lon/lat corners xmin -125.811668332, ymin 24.714103649, xmax -64.964629385, ymax 57.560767331,
+     so columns are linear in longitude and rows are linear in Web Mercator y (not in latitude).
    PNG colors: 10-30% (1,191,206), 30-50% (247,255,3), 50-80% (255,0,0), >80% (153,0,153).
    Cached 30 minutes in cache/; older copies are served if WPC cannot be reached. Needs the GD extension. */
 require __DIR__ . '/common.php';
@@ -107,6 +108,7 @@ function wsoimg_render($type, $day, $view) {
   if (!$s) return null;
   $SW = imagesx($s); $SH = imagesy($s);
   $XMIN = -125.811668332; $YMIN = 24.714103649; $XMAX = -64.964629385; $YMAX = 57.560767331;
+  $MTOP = log(tan(M_PI / 4 + deg2rad($YMAX) / 2)); $MBOT = log(tan(M_PI / 4 + deg2rad($YMIN) / 2));
 
   /* WPC PNG color -> category, site WSO_FILL color */
   $map = array(
@@ -129,7 +131,7 @@ function wsoimg_render($type, $day, $view) {
       $X = $xmin + ($px + 0.5) / $scale;
       list($lon, $lat) = wsoimg_lcc_inv($X, $Y);
       $c = intval(floor(($lon - $XMIN) / ($XMAX - $XMIN) * $SW));
-      $r = intval(floor(($YMAX - $lat) / ($YMAX - $YMIN) * $SH));
+      $r = intval(floor(($MTOP - log(tan(M_PI / 4 + deg2rad($lat) / 2))) / ($MTOP - $MBOT) * $SH));
       if ($c < 0 || $c >= $SW || $r < 0 || $r >= $SH) continue;
       $v = imagecolorat($s, $c, $r);
       if ((($v >> 24) & 0x7F) >= 64) continue; /* transparent */
@@ -153,8 +155,8 @@ header('Cache-Control: no-cache');
 if ($status) {
   /* Categories present, from the rendered Nationwide overlay (cached with its category list). */
   $cats = null;
-  $cp = wx_cache_path('wsoimg_cats_' . $type . '_d' . $day . '.json');
-  $rp = wx_cache_path('wsoimg_conus_' . $type . '_d' . $day . '.png');
+  $cp = wx_cache_path('wsoimgm_cats_' . $type . '_d' . $day . '.json');
+  $rp = wx_cache_path('wsoimgm_conus_' . $type . '_d' . $day . '.png');
   $srcName = 'WSO_' . ($type === 'snow' ? 'sn' : 'ice') . '_d' . $day;
   $sp = wx_cache_path('wsoimg_src_' . $srcName . '.png');
   $catsOk = is_file($cp) && is_file($rp) && wx_fresh($rp, $maxAge) && is_file($sp) && filemtime($cp) >= filemtime($sp);
@@ -171,7 +173,7 @@ if ($status) {
 }
 
 if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not available');
-$path = wx_cache_path('wsoimg_' . $view . '_' . $type . '_d' . $day . '.png');
+$path = wx_cache_path('wsoimgm_' . $view . '_' . $type . '_d' . $day . '.png');
 $have = is_file($path) && filesize($path) > 0;
 if ($have && wx_fresh($path, $maxAge)) wx_serve($path, 'image/png', 'fresh');
 if ($have) {
