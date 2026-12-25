@@ -11,8 +11,8 @@
     { name: 'Sullivan County NH', short: 'Sullivan', zones: ['NHZ007'], county: 'NHC019', fips: '33019' },
     { name: 'Windsor County VT', short: 'Windsor', zones: ['VTZ020', 'VTZ021'], county: 'VTC027', fips: '50027' }
   ];
-  /* Path to the Cumulus realtime.txt file, relative to the web root (same server). */
-  var REALTIME_PATH = '/realtime.txt';
+  /* Cumulus realtime.txt, read by php/stationnow.php (works at the web root, in a subfolder, or on a subdomain). */
+  var REALTIME_PATH = 'php/stationnow.php';
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
   function fmt(t) { if (!t) return ''; var d = new Date(t); return d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
