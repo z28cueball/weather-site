@@ -28,7 +28,7 @@ function wssi_refresh($day, $path) {
     $features = array_merge($features, $j['features']);
     if (count($j['features']) < 2000 && empty($j['properties']['exceededTransferLimit'])) break;
   }
-  if (!count($features)) return false;
+  /* A day with no winter storm impacts still returns a valid empty collection. */
   wx_save($path, json_encode(array('type' => 'FeatureCollection', 'features' => wx_compact_features($features, array('impact', 'issue_time', 'start_time', 'end_time')))));
   return true;
 }

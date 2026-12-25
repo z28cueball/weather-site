@@ -146,7 +146,7 @@
       { title: 'WPC Day 1 Excessive Rainfall Outlook, ' + WX.VIEW_NAMES[lView], draw: WX.drawERO, day: 1, region: lView }
     ]);
   }
-  if (document.getElementById('g-wwa')) WX.onView(overviewThumbs);
+  if (document.querySelector('.home-cols')) WX.onView(overviewThumbs);
   if (document.getElementById('g-brief')) WX.fillGrid(document.getElementById('g-brief'), [
     { title: 'NWS Gray daily decision support briefing', src: 'https://www.weather.gov/images/gyx/WxStory/WeatherStory1.png', href: 'https://www.weather.gov/gyx/EMhome', refresh: 1800 }
   ]);

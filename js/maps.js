@@ -56,9 +56,16 @@
   };
   WX.WWA_STYLE = STYLE;
 
-  var alertsPromise = null;
+  var alertsPromise = null, alertsAt = 0;
   WX.getAlerts = function () {
-    if (!alertsPromise) alertsPromise = WX.fetchJSON('https://api.weather.gov/alerts/active');
+    var now = Date.now();
+    if (!alertsPromise || now - alertsAt > 60000) {
+      alertsAt = now;
+      alertsPromise = WX.fetchJSON('https://api.weather.gov/alerts/active').catch(function (e) {
+        alertsPromise = null;
+        throw e;
+      });
+    }
     return alertsPromise;
   };
 

@@ -67,6 +67,7 @@
 
   /* One zone segment from the latest zone forecast products of its office. */
   function loadZone(z) {
+    var gen = (out._wxProdGen = (out._wxProdGen || 0) + 1);
     out.textContent = 'Loading zone forecast ' + z[0] + '...';
     if (!zoneCache[z[2]]) {
       zoneCache[z[2]] = WX.fetchJSON('https://api.weather.gov/products/types/ZFP/locations/' + z[2]).then(function (list) {
@@ -75,6 +76,7 @@
       });
     }
     zoneCache[z[2]].then(function (ps) {
+      if (out._wxProdGen !== gen) return;
       for (var i = 0; i < ps.length; i++) {
         var t = ps[i].productText || '';
         var re = new RegExp('(^|\\n)' + z[0] + '[->]', 'm');
@@ -82,13 +84,13 @@
         if (m) {
           var k = m.index + m[1].length;
           /* the segment starts at the UGC line; include earlier UGC lines of the same segment if the zone is listed with others */
-          var e = t.indexOf('$$', k);
+          var e = t.indexOf('$', k);
           out.textContent = t.slice(k, e >= 0 ? e : undefined).trim();
           return;
         }
       }
       out.textContent = z[0] + ' not found in the latest ' + z[2] + ' zone forecasts.';
-    }).catch(function () { zoneCache[z[2]] = null; out.textContent = 'Could not load the zone forecast.'; });
+    }).catch(function () { zoneCache[z[2]] = null; if (out._wxProdGen === gen) out.textContent = 'Could not load the zone forecast.'; });
   }
 
   function paint(el, attr, val) {

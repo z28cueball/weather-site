@@ -122,8 +122,6 @@
       load(true);
       if (sp.refresh) addTimer(setInterval(function () { load(false); }, sp.refresh * 1000));
     }
-    show(spec);
-
     /* Choices at the bottom of a card, e.g. radar Current / Loop. The choice is remembered per card key. */
     if (spec.choices && spec.choices.length) {
       var bar = document.createElement('div');
@@ -155,6 +153,9 @@
       });
       fig.appendChild(bar);
       if (pick !== 0) bar.children[pick].click();
+      else show(spec);
+    } else {
+      show(spec);
     }
     fig.tabIndex = 0;
     fig.setAttribute('role', 'button');
@@ -293,19 +294,20 @@
 
   /* ---------- text products from the NWS API ---------- */
   WX.loadProduct = function (el, type, office) {
+    var gen = (el._wxProdGen = (el._wxProdGen || 0) + 1);
     el.textContent = 'Loading ' + type + ' ' + office + '...';
-    fetch('https://api.weather.gov/products/types/' + type + '/locations/' + office)
-      .then(function (r) { return r.json(); })
+    WX.fetchJSON('https://api.weather.gov/products/types/' + type + '/locations/' + office)
       .then(function (list) {
+        if (el._wxProdGen !== gen) return null;
         var g = list['@graph'] || [];
         if (!g.length) { el.textContent = 'None issued by this office recently.'; return null; }
-        return fetch('https://api.weather.gov/products/' + g[0].id).then(function (r) { return r.json(); });
+        return WX.fetchJSON('https://api.weather.gov/products/' + g[0].id);
       })
       .then(function (p) {
-        if (!p) return;
+        if (!p || el._wxProdGen !== gen) return;
         el.textContent = p.productText || '(empty product)';
       })
-      .catch(function () { el.textContent = 'Could not load ' + type + ' ' + office + ' from api.weather.gov.'; });
+      .catch(function () { if (el._wxProdGen === gen) el.textContent = 'Could not load ' + type + ' ' + office + ' from api.weather.gov.'; });
   };
 
   /* ---------- geometry helpers ---------- */
