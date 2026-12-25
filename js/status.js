@@ -1,4 +1,4 @@
-/* Current alerts strip (every page), the alert text on Now, the "At my place" line on Now,
+/* Current alerts strip (every page), the alert text on the Alerts page, the "At my place" line on Now,
    and the Upcoming hazards section on Overview. Plain client-side JS, no libraries. */
 (function () {
   'use strict';
@@ -87,7 +87,7 @@
     return strip;
   }
   function renderStrip(strip, fc) {
-    var onNow = /(^|\/)now\.html$/.test(location.pathname) || !!document.getElementById('county-alerts');
+    var onAlerts = /(^|\/)alerts\.html$/.test(location.pathname);
     if (!fc) {
       strip.innerHTML = '<span class="as-none">Alerts not available</span>';
       return;
@@ -105,15 +105,13 @@
         html += '<span class="as-group"><span class="as-county">' + esc(areaLabel(a.areas)) + ':</span>';
         group = g;
       }
-      var end = endTime(a.p);
-      html += '<a class="as-alert" href="' + (onNow ? '' : 'now.html') + '#' + a.anchor + '">' + tagHTML(a.p.event) +
-        (end ? '<span class="as-until">until ' + esc(fmt(end)) + '</span>' : '') + '</a>';
+      html += '<a class="as-alert" href="' + (onAlerts ? '' : 'alerts.html') + '#' + a.anchor + '">' + tagHTML(a.p.event) + '</a>';
     });
     if (group !== null) html += '</span>';
     strip.innerHTML = html;
   }
 
-  /* ---------- Now: full text of the alerts for the two counties ---------- */
+  /* ---------- Alerts page: full text of the alerts for the two counties ---------- */
   function renderAlertText(fc) {
     var box = document.getElementById('county-alert-text');
     if (!box) return;
@@ -387,6 +385,74 @@
       { title: 'WPC Day 1 Excessive Rainfall Outlook, ' + WX.VIEW_NAMES[lView], draw: WX.drawERO, day: 1, region: lView }
     ]);
   }
+
+  /* Pages kept in the browser cache from before the Status box was removed still carry that box
+     ("Loading active alerts..."), and lack the newer sections. Drop the old box, and put back the
+     "At my place" line on Now and the Upcoming hazards section on Overview when they are missing. */
+  function dropOldStatus() {
+    var old = document.getElementById('status-details');
+    if (!old) return;
+    Array.prototype.forEach.call(document.querySelectorAll('nav.sections a'), function (a) {
+      var t = document.getElementById((a.getAttribute('href') || '').slice(1));
+      if (t && (t === old || old.contains(t))) a.remove();
+    });
+    old.remove();
+  }
+  function ensurePlaceHolder() {
+    if (!/(^|\/)now\.html$/.test(location.pathname) || document.getElementById('at-my-place')) return;
+    var main = document.querySelector('main');
+    if (!main) return;
+    var d = document.createElement('div');
+    d.id = 'at-my-place';
+    d.className = 'place-line';
+    d.hidden = true;
+    main.insertBefore(d, main.firstChild);
+  }
+  function ensureUpcoming() {
+    var home = document.querySelector('main .home-cols');
+    if (!home || document.getElementById('upcoming-hazards')) return;
+    var sec = document.createElement('section');
+    sec.className = 'upcoming';
+    sec.innerHTML = '<h2>Upcoming hazards</h2><div id="upcoming-hazards" class="hazard-list">Loading...</div>';
+    home.parentNode.insertBefore(sec, home);
+    var nav = document.querySelector('nav.sections');
+    if (nav && !nav.querySelector('a[href="#sec-upcoming-hazards"]')) {
+      sec.id = 'sec-upcoming-hazards';
+      sec.classList.add('jump-target');
+      var a = document.createElement('a');
+      a.href = '#sec-upcoming-hazards';
+      a.textContent = 'Upcoming hazards';
+      nav.insertBefore(a, nav.firstChild);
+    }
+  }
+  /* An older cached page has no Alerts tab: add it after Overview. */
+  function ensureAlertsTab() {
+    var nav = document.querySelector('nav.main');
+    if (!nav || nav.querySelector('a[href="alerts.html"]')) return;
+    var ov = nav.querySelector('a[href="index.html"]');
+    if (!ov) return;
+    var a = document.createElement('a');
+    a.href = 'alerts.html';
+    a.textContent = 'Alerts';
+    ov.parentNode.insertBefore(a, ov.nextSibling);
+    ov.parentNode.insertBefore(document.createTextNode(' '), ov.nextSibling);
+  }
+  /* A cached copy of Now from the previous version still has the alerts section, which now lives on the Alerts page. */
+  function dropMovedAlerts() {
+    if (!/(^|\/)now\.html$/.test(location.pathname)) return;
+    var sec = document.getElementById('county-alerts');
+    if (!sec) return;
+    Array.prototype.forEach.call(document.querySelectorAll('nav.sections a'), function (a) {
+      var t = document.getElementById((a.getAttribute('href') || '').slice(1));
+      if (t && (t === sec || sec.contains(t))) a.remove();
+    });
+    sec.remove();
+  }
+  dropOldStatus();
+  dropMovedAlerts();
+  ensureAlertsTab();
+  ensurePlaceHolder();
+  ensureUpcoming();
 
   var strip = buildStrip();
   if (strip) WX.getAlerts().then(function (fc) {
