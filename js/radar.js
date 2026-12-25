@@ -35,16 +35,8 @@
     });
   }
 
-  /* Inverse of the site's Lambert conformal conic (WX.lcc), to find the latitude/longitude of a map pixel. */
-  var RD = 6378137, DG = Math.PI / 180;
-  var PN = Math.log(Math.cos(33 * DG) / Math.cos(45 * DG)) / Math.log(Math.tan(Math.PI / 4 + 45 * DG / 2) / Math.tan(Math.PI / 4 + 33 * DG / 2));
-  var PF = Math.cos(33 * DG) * Math.pow(Math.tan(Math.PI / 4 + 45 * DG / 2), PN) / PN;
-  var PRHO0 = RD * PF / Math.pow(Math.tan(Math.PI / 4 + 39 * DG / 2), PN);
-  function lccInv(x, y) {
-    var rho = Math.sqrt(x * x + (PRHO0 - y) * (PRHO0 - y));
-    var th = Math.atan2(x, PRHO0 - y);
-    return [th / PN / DG - 96, (2 * Math.atan(Math.pow(RD * PF / rho, 1 / PN)) - Math.PI / 2) / DG];
-  }
+  /* Inverse of the site's Lambert conformal conic (shared with WX.lcc in js/site.js). */
+  var lccInv = WX.lccInv;
 
   /* Local extent (WX.VIEWS.local) in the site's projection, same sampling as WX.setupCanvas. */
   function setup(canvas, s, titleH) {
@@ -132,10 +124,13 @@
   WX.drawRadarNow = function (canvas, spec) {
     var s = SITES[spec.site];
     var m = setup(canvas, s, 44);
+    var gen = (canvas._wxGen = (canvas._wxGen || 0) + 1);
+    if (canvas._wxLoop) { clearInterval(canvas._wxLoop); canvas._wxLoop = null; }
     return Promise.all([
       loadImage(IEM + '/data/gis/images/4326/ridge/' + spec.site + '/N0B_0.png'),
       fetch(IEM + '/data/gis/images/4326/ridge/' + spec.site + '/N0B_0.json').then(function (r) { return r.json(); }).catch(function () { return null; })
     ]).then(function (r) {
+      if (canvas._wxGen !== gen || !canvas.isConnected) return;
       drawFrame(m, s, r[0], r[1] && r[1].meta ? fmtScan(r[1].meta.valid) : '');
     });
   };
@@ -150,6 +145,7 @@
   WX.drawRadarLoop = function (canvas, spec) {
     var s = SITES[spec.site];
     var m = setup(canvas, s, 44);
+    var gen = (canvas._wxGen = (canvas._wxGen || 0) + 1);
     if (canvas._wxLoop) { clearInterval(canvas._wxLoop); canvas._wxLoop = null; }
     var end = new Date(), start = new Date(end.getTime() - 65 * 60000);
     function iso(d) { return d.toISOString().slice(0, 16) + 'Z'; }
@@ -159,6 +155,7 @@
       if (!scans.length) throw new Error('no recent radar scans listed');
       return Promise.all(scans.map(function (ts) { return loadImage(frameUrl(spec.site, ts)).then(function (im) { return { im: im, ts: ts }; }, function () { return null; }); }));
     }).then(function (frames) {
+      if (canvas._wxGen !== gen || !canvas.isConnected) return;
       frames = frames.filter(function (f) { return f; });
       if (!frames.length) throw new Error('radar loop frames did not load');
       var i = 0;
@@ -168,7 +165,7 @@
       }
       paint();
       canvas._wxLoop = setInterval(function () {
-        if (!canvas.isConnected) { clearInterval(canvas._wxLoop); canvas._wxLoop = null; return; }
+        if (canvas._wxGen !== gen || !canvas.isConnected) { clearInterval(canvas._wxLoop); canvas._wxLoop = null; return; }
         i = (i + 1) % frames.length;
         /* pause a little on the newest frame */
         paint();

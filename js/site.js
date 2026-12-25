@@ -85,6 +85,7 @@
     function clearTimers() {
       (holder._wxTimers || []).forEach(function (t) { clearInterval(t); clearTimeout(t); });
       holder._wxTimers = [];
+      if (canvas && canvas._wxLoop) { clearInterval(canvas._wxLoop); canvas._wxLoop = null; }
     }
     function addTimer(t) { (holder._wxTimers = holder._wxTimers || []).push(t); }
     fig._wxStop = clearTimers;
@@ -349,7 +350,13 @@
     var th = N * (lon - L0) * D;
     return [rho * Math.sin(th), RHO0 - rho * Math.cos(th)];
   }
+  function lccInv(x, y) {
+    var rho = Math.sqrt(x * x + (RHO0 - y) * (RHO0 - y));
+    var th = Math.atan2(x, RHO0 - y);
+    return [th / N / D + L0, (2 * Math.atan(Math.pow(R * F / rho, 1 / N)) - Math.PI / 2) / D];
+  }
   WX.lcc = lcc;
+  WX.lccInv = lccInv;
 
   WX.VIEWS = {
     conus: { bbox: [-125, 24, -66, 50], counties: false },
