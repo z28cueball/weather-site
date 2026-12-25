@@ -1,15 +1,15 @@
 <?php
-/* WPC experimental Winter Storm Outlook, snow and freezing rain, Days 1-3, as GeoJSON.
+/* WPC experimental Winter Storm Outlook, snow and freezing rain, Days 1-4, as GeoJSON.
    php/winteroutlook.php?type=snow|ice&day=N -> GeoJSON FeatureCollection (properties: outlook, issue_time, valid_time).
    Source: NOAA experimental map service
    https://mapservices.weather.noaa.gov/experimental/rest/services/wpc_winter_storm_outlook/MapServer
-   Snowfall layers: Day 1 = 1, Day 2 = 2, Day 3 = 3. Freezing rain layers: Day 1 = 7, Day 2 = 8, Day 3 = 9.
+   Snowfall layers: Day 1 = 1, Day 2 = 2, Day 3 = 3, Day 4 = 4. Freezing rain layers: Day 1 = 7, Day 2 = 8, Day 3 = 9, Day 4 = 10.
    Cached 30 minutes in cache/wso_<type>_dayN.geojson; the older copy is served if the service cannot be reached. */
 require __DIR__ . '/common.php';
 
 $day = isset($_GET['day']) ? intval($_GET['day']) : 0;
 $type = isset($_GET['type']) ? $_GET['type'] : '';
-if ($day < 1 || $day > 3 || !in_array($type, array('snow', 'ice'), true)) { http_response_code(400); exit('bad parameters'); }
+if ($day < 1 || $day > 4 || !in_array($type, array('snow', 'ice'), true)) { http_response_code(400); exit('bad parameters'); }
 
 $maxAge = 1800;
 $path = wx_cache_path('wso_' . $type . '_day' . $day . '.geojson');

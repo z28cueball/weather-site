@@ -24,6 +24,9 @@
 <div id="s-bands" class="region-switch section-switch" role="group" aria-label="Snow or ice threshold"></div>
 <div id="g-bands"></div>
 <p class="small">Source: <a href="https://www.wpc.ncep.noaa.gov/wwd/winter_wx.php" target="_blank" rel="noopener">WPC winter weather</a>, <a href="https://www.wpc.ncep.noaa.gov/Prob_Precip/index.php" target="_blank" rel="noopener">WPC Probabilistic Precipitation Portal</a>.</p>
+<h3>WPC Day 4-7 Winter Weather Outlook</h3>
+<div id="g-d47"></div>
+<p class="small" id="d47-src">Source: <a href="https://www.wpc.ncep.noaa.gov/wwd/pwpf_d47/pwpf_medr.php" target="_blank" rel="noopener">WPC Day 4-7 Winter Weather Outlook</a>.</p>
 <h3>Office storm total snow and ice maps (updated during winter events)</h3>
 <div id="g-office"></div>
 <p class="small">Source: <a href="https://www.weather.gov/btv/winter" target="_blank" rel="noopener">BTV winter weather</a>, <a href="https://www.weather.gov/gyx/winter" target="_blank" rel="noopener">GYX winter weather</a>.</p>
@@ -92,6 +95,23 @@
   /* Follows the sitewide map view toggle. Local shows the Local extent. */
   WX.onView(function (view) { bandView = view; drawBands(); });
 
+  /* Day 4-7: captions "Day 4 (Monday, Dec 28)". Day N is the 24 hours from 12Z on the Nth day, counting today as Day 1. */
+  function d47DayText(n) {
+    var p = {};
+    new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric' })
+      .formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+    var d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day + n - 1, 12));
+    var wd = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()];
+    var mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+    return wd + ', ' + mon + ' ' + d.getUTCDate();
+  }
+  WX.onView(function (view) {
+    WX.fillGrid(document.getElementById('g-d47'), [4,5,6,7].map(function (d) {
+      var t = d47DayText(d);
+      return { title: 'Day ' + d + ' (' + t + ')', draw: WX.drawD47, day: d, dayText: t, region: view };
+    }));
+  });
+
   /* BTV (Vermont) on the left, GYX (Maine/New Hampshire) on the right, as in the Outlooks section. */
   var OFFICE = [
     { key: 'btv-snow', title: 'BTV storm total snow', src: 'https://www.weather.gov/images/btv/winter/StormTotalSnow.jpg' },
@@ -132,7 +152,7 @@
   function drawWSOSection() {
     if (wsoView === null) return;
     var t = WSO[wsoPick], region = wsoView;
-    WX.fillGrid(document.getElementById('g-wso'), [1,2,3].map(function (d) {
+    WX.fillGrid(document.getElementById('g-wso'), [1,2,3,4].map(function (d) {
       return { title: 'WSO Day ' + d + ' ' + (t[0] === 'ice' ? 'freezing rain' : 'snow'), draw: WX.drawWSO, day: d, ptype: t[0], region: region };
     }));
   }

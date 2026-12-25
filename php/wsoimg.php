@@ -1,11 +1,11 @@
 <?php
 /* WPC experimental Winter Storm Outlook from WPC's current static PNG overlays, for when the polygon
    map service is behind WPC's latest update (see php/winteroutlook.php ?status=1).
-   php/wsoimg.php?type=snow|ice&day=1..3&view=local|ne|conus
+   php/wsoimg.php?type=snow|ice&day=1..4&view=local|ne|conus
      -> transparent PNG of the outlook areas, recolored to the site's WSO colors and redrawn on the
         site's Lambert conformal projection at the same pixel size as the browser-drawn WSO map area
         (js/site.js WX.setupCanvas), so the browser draws it under its own outlines.
-   php/wsoimg.php?type=snow|ice&day=1..3&status=1
+   php/wsoimg.php?type=snow|ice&day=1..4&status=1
      -> JSON {issue_time, valid_time, cats} from WPC's wso_last_update.txt and wso_valid_dN.txt;
         cats lists the probability categories present (10, 30, 50, 80) for the legend.
    Sources: https://www.wpc.ncep.noaa.gov/wwd/wso/images/WSO_sn_dN.png and WSO_ice_dN.png
@@ -19,7 +19,7 @@ $day = isset($_GET['day']) ? intval($_GET['day']) : 0;
 $type = isset($_GET['type']) ? $_GET['type'] : '';
 $view = isset($_GET['view']) ? $_GET['view'] : 'ne';
 $status = isset($_GET['status']);
-if ($day < 1 || $day > 3 || !in_array($type, array('snow', 'ice'), true) ||
+if ($day < 1 || $day > 4 || !in_array($type, array('snow', 'ice'), true) ||
     (!$status && !in_array($view, array('local', 'ne', 'conus'), true))) {
   http_response_code(400); exit('bad parameters');
 }

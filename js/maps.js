@@ -558,6 +558,67 @@
     });
   };
 
+  /* ---------- WPC Day 4-7 Winter Weather Outlook (filled) ----------
+     Data through php/winterd47.php (WPC's filled-area KMZ files, converted to GeoJSON with holes).
+     Probability bins 10-30, 30-50, 50-70, 70-90 and 90% or more, filled in a blue to green to red scale
+     anchored on the old WPC colors (blue at 10%, green at 50-70%, red at 90% or more). */
+  var D47_FILL = {
+    10: { fill: '#0000FF', rank: 1, label: '10-30%' },
+    30: { fill: '#00A0DC', rank: 2, label: '30-50%' },
+    50: { fill: '#008B00', rank: 3, label: '50-70%' },
+    70: { fill: '#FFA000', rank: 4, label: '70-90%' },
+    90: { fill: '#FF0000', rank: 5, label: '90% or more' }
+  };
+  var d47Data = {};
+  WX.drawD47 = function (canvas, spec) {
+    var day = spec.day;
+    if (!d47Data[day]) {
+      d47Data[day] = fetch('php/winterd47.php?day=' + day, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).then(function (fc) {
+        if (!fc || !fc.features) throw new Error('bad data');
+        return fc;
+      });
+      d47Data[day].catch(function () { delete d47Data[day]; });
+    }
+    return d47Data[day].then(function (fc) {
+      var view = spec.region === 'conus' ? 'conus' : (spec.region === 'local' ? 'local' : 'ne');
+      var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
+      var ctx = m.ctx;
+      filledBase(m);
+      var areas = [];
+      fc.features.forEach(function (f) {
+        var st = D47_FILL[f.properties.prob];
+        if (st) areas.push({ geom: f.geometry, st: st });
+      });
+      areas.sort(function (a, b) { return a.st.rank - b.st.rank; });
+      ctx.save(); ctx.beginPath(); ctx.rect(0, m.top, m.w, m.h); ctx.clip();
+      areas.forEach(function (a) { WX.pathGeometry(m, a.geom); ctx.fillStyle = a.st.fill; ctx.fill('evenodd'); });
+      ctx.restore();
+      filledLines(m);
+      var srcEl = document.getElementById('d47-src');
+      if (srcEl && fc.updated && !srcEl.dataset.updated) {
+        srcEl.dataset.updated = '1';
+        srcEl.appendChild(document.createTextNode(' Updated ' + fc.updated + '.'));
+      }
+      var sub = (fc.updated ? 'Updated ' + fc.updated : '') +
+        (fc.valid_start ? (fc.updated ? ', ' : '') + 'valid 12Z ' + d47Date(fc.valid_start) + ' to 12Z ' + d47Date(fc.valid_end) : '');
+      WX.title(m, 'WPC Day ' + day + ' Winter Weather Outlook' + ' (' + VIEW_NAMES[view] + ')',
+        sub, '#000000', '#ffffff');
+      var items = [10, 30, 50, 70, 90].map(function (k) {
+        return { color: D47_FILL[k].fill, label: D47_FILL[k].label, textColor: '#000000' };
+      });
+      filledLegend(m, items, '');
+    });
+  };
+  /* "2026-12-28" -> "Dec 28" */
+  function d47Date(s) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || '');
+    if (!m) return s || '';
+    return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m[2] - 1] + ' ' + (+m[3]);
+  }
+
   /* ---------- polygon overlap (any overlap counts) ---------- */
   function pointInRing(x, y, ring) {
     var inside = false;
