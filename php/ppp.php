@@ -86,7 +86,6 @@ function ppp_refresh($day, $prod, $label, $view, $path) {
 /* Current if the saved copy is from the run and period the newest run gives for this day. */
 function ppp_is_current($path) {
   global $day, $prod;
-  if (isset($_GET['gb76t'])) return false; /* TEMP timing: force a redraw */
   $plan = ppp_plan($prod);
   if ($plan === null) return null;
   if ($plan === false) return null;
@@ -292,9 +291,7 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle, $fh) {
 
   /* source grid: web mercator. Each output pixel's source cell is looked up in a table saved per view
      (built on the first draw, rebuilt if the WPC grid definition in the file header changes). */
-  $GLOBALS['wx_lut_mtime_before'] = @filemtime(wx_cache_path('ppp_lut_' . $view . '.bin'));
   $lut = wx_ppp_lookup($view, $w, $h, $xmin, $ymax, $scale, $SW, $SH, $grid);
-  $GLOBALS['wx_t_lut'] = (@filemtime(wx_cache_path('ppp_lut_' . $view . '.bin')) !== $GLOBALS['wx_lut_mtime_before'] || !is_file(wx_cache_path('ppp_lut_' . $view . '.bin'))) ? 'built' : 'reused'; /* TEMP */
   $lutBase = $lut['base'];
   $lutData = $lut['data'];
   $rowBytes = $w * 4;
