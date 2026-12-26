@@ -111,6 +111,76 @@
     strip.innerHTML = html;
   }
 
+  /* ---------- full NWS text of an alert, with its header ----------
+     The alerts API description starts at the body (for example "* WHAT..."), without the
+     product header ("URGENT - WINTER WEATHER MESSAGE", office, issuance time), the UGC/VTEC lines,
+     the zone list and the "...WATCH IN EFFECT..." line. The full text is in the NWS text product
+     named by the alert's AWIPSidentifier (for example WSWBTV: product WSW, office BTV) and
+     WMOidentifier (for example "WWUS41 KBTV 260655", which appears near the top of that product). */
+  var productLists = {}, productTexts = {};
+  function productList(type, office) {
+    var k = type + '/' + office;
+    if (!productLists[k]) productLists[k] = WX.fetchJSON('https://api.weather.gov/products/types/' + type + '/locations/' + office).catch(function (e) { delete productLists[k]; throw e; });
+    return productLists[k];
+  }
+  function productText(id) {
+    if (!productTexts[id]) productTexts[id] = WX.fetchJSON('https://api.weather.gov/products/' + id).then(function (p) { return String(p.productText || '').replace(/\r/g, ''); }).catch(function (e) { delete productTexts[id]; throw e; });
+    return productTexts[id];
+  }
+  var UGC_LINE = /^[A-Z]{2}[CZ]\d{3}[-\d>]*-\d{6}-\s*$/m;
+  /* Zone/county codes on a segment's UGC line, with ranges such as VTZ016>020 expanded. */
+  function ugcCodes(seg) {
+    var m = UGC_LINE.exec(seg);
+    if (!m) return [];
+    var out = [], pre = '';
+    m[0].trim().split('-').slice(0, -1).forEach(function (tok) {
+      var mm = /^([A-Z]{2}[CZ])?(\d{3})(?:,?>(\d{3}))?$/.exec(tok);
+      if (!mm) return;
+      if (mm[1]) pre = mm[1];
+      var a = +mm[2], b = mm[3] ? +mm[3] : a;
+      for (var n = a; n <= b; n++) out.push(pre + ('00' + n).slice(-3));
+    });
+    return out;
+  }
+  /* The product header plus the segment for this alert (a product can hold several segments). */
+  function alertSegment(text, p) {
+    var parts = text.split(/\n\$\$\s*(?=\n|$)/);
+    var vtec = ((p.parameters || {}).VTEC || [])[0] || '';
+    var zones = (p.geocode && p.geocode.UGC) || [];
+    var idx = -1, i;
+    if (vtec) for (i = 0; i < parts.length; i++) if (parts[i].indexOf(vtec) >= 0) { idx = i; break; }
+    if (idx < 0) for (i = 0; i < parts.length && idx < 0; i++) {
+      var codes = ugcCodes(parts[i]);
+      if (zones.some(function (z) { return codes.indexOf(z) >= 0; })) idx = i;
+    }
+    if (idx < 0) idx = 0;
+    var seg = parts[idx].replace(/^\n+/, '').replace(/\s+$/, '');
+    if (idx > 0) {
+      var m = UGC_LINE.exec(text);
+      var hdr = m ? text.slice(0, m.index).replace(/\s+$/, '') : '';
+      if (hdr) seg = hdr + '\n\n' + seg;
+    }
+    return seg;
+  }
+  /* Resolves to the full text, or null when it cannot be found (the API description is kept then). */
+  function fullAlertText(p) {
+    var pr = p.parameters || {};
+    var aw = (pr.AWIPSidentifier || [])[0] || '';
+    var wmo = (pr.WMOidentifier || [])[0] || '';
+    if (!/^[A-Z]{3}[A-Z0-9]{3}$/.test(aw) || !wmo) return Promise.resolve(null);
+    return productList(aw.slice(0, 3), aw.slice(3)).then(function (list) {
+      var g = (list['@graph'] || []).slice(0, 40);
+      function next(i) {
+        if (i >= g.length) return null;
+        return productText(g[i].id).then(function (t) {
+          if (t.split('\n').slice(0, 6).join('\n').indexOf(wmo) >= 0) return alertSegment(t, p);
+          return next(i + 1);
+        }, function () { return next(i + 1); });
+      }
+      return next(0);
+    }).catch(function () { return null; });
+  }
+
   /* ---------- Alerts page: full text of the alerts for the two counties ---------- */
   function renderAlertText(fc) {
     var box = document.getElementById('county-alert-text');
@@ -127,10 +197,28 @@
         '<pre class="text-product alert-text">' + esc(p.description || '') + (p.instruction ? '\n\n' + esc(p.instruction) : '') + '</pre>' +
         '</div>';
     }).join('');
+    /* Replace each alert body with the full NWS text, which includes the header. */
+    var pending = list.map(function (a) {
+      return fullAlertText(a.p).then(function (txt) {
+        if (!txt) return;
+        var el = document.getElementById(a.anchor);
+        var pre = el && el.querySelector('pre.alert-text');
+        if (pre) pre.textContent = txt;
+      });
+    });
     /* A link to one alert (from the strip) lands below the sticky header. */
     var h = (location.hash || '').slice(1);
     var tgt = h && document.getElementById(h);
-    if (tgt && tgt.classList.contains('county-alert')) setTimeout(function () { tgt.scrollIntoView({ block: 'start' }); }, 0);
+    if (tgt && tgt.classList.contains('county-alert')) {
+      var land = function () { tgt.scrollIntoView({ block: 'start' }); };
+      setTimeout(land, 0);
+      /* Full texts arriving above the linked alert can move it; land again unless the reader scrolled. */
+      var moved = false;
+      var mark = function () { moved = true; };
+      window.addEventListener('wheel', mark, { passive: true, once: true });
+      window.addEventListener('touchmove', mark, { passive: true, once: true });
+      Promise.all(pending).then(function () { if (!moved) setTimeout(land, 0); });
+    }
   }
 
   /* ---------- Now: "At my place" line from Cumulus realtime.txt. Hidden quietly if the file can't be read. ---------- */
