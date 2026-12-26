@@ -214,18 +214,17 @@
   function pppBand(v) { return v >= 0.70 ? 'at least 70%' : v >= 0.40 ? 'at least 40%' : v >= 0.10 ? 'at least 10%' : null; }
   var PPP_PRODS = [['pw24ige4p00', '4" or more of snow'], ['pw24ige8p00', '8" or more of snow'], ['pw24ige12p0', '12" or more of snow'], ['pz24ige0p25', '0.25" or more of ice']];
 
-  /* If a site PHP file served an older saved copy while it refreshes, the Upcoming hazards list is
-     built again once the refreshed copy is served. */
-  var hazardsAgain = null;
+  /* Short warnings from site PHP files that served an older saved copy because the source could not be reached. */
+  var staleWarnings = [];
   function getJSON(url) {
     return fetch(url, { cache: 'no-store' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      if (WX.isStale(r)) WX.whenFresh(url, function () {
-        if (url === 'php/wsocounty.php') wsoImgSample = null;
-        if (!hazardsAgain) hazardsAgain = setTimeout(function () { hazardsAgain = null; upcomingHazards(); }, 500);
-      });
       return r.json();
-    }).then(function (j) { if (!j || typeof j !== 'object') throw new Error('bad data'); return j; });
+    }).then(function (j) {
+      if (!j || typeof j !== 'object') throw new Error('bad data');
+      if (j.wx_warning && staleWarnings.indexOf(j.wx_warning) < 0) staleWarnings.push(j.wx_warning);
+      return j;
+    });
   }
   function snapshot(fc) { return fc ? Promise.resolve(fc) : Promise.reject(new Error('no snapshot')); }
 
@@ -272,6 +271,7 @@
     var lines = [];   /* {day, sub, order, html} */
     var missing = [];
     var jobs = [];
+    staleWarnings = [];
     function add(day, sub, order, text, who, href) {
       lines.push({ day: day, sub: sub, order: order, html: '<a href="' + href + '">' + esc(dayLabel(day) + ': ' + text) + '</a>, ' + esc(who) });
     }
@@ -302,7 +302,8 @@
           var row = s.days && s.days[d] && s.days[d][pr[0]];
           if (!row) { bad = true; return; }
           var best = AREAS.map(function (a) { var v = row[a.fips]; return v === null || v === undefined ? undefined : { band: pppBand(v) }; });
-          addParts(d, 2, pi, countyParts(best, function (b) { return b.band ? b.band + ' chance of ' + pr[1] + ' (WPC Day 1-3 snow/ice chances)' : null; }), 'winter.html#sec-day-1-3-snow-ice-chances');
+          var span = row && row.span ? ', ' + row.span : '';
+          addParts(d, 2, pi, countyParts(best, function (b) { return b.band ? b.band + ' chance of ' + pr[1] + ' (WPC Day 1-3 snow/ice chances' + span + ')' : null; }), 'winter.html#sec-day-1-3-snow-ice-chances');
         });
       });
       if (bad) missing.push('WPC Day 1-3 snow/ice chances');
@@ -369,6 +370,7 @@
       if (lines.length) html += '<ul class="hazard-lines">' + lines.map(function (l) { return '<li>' + l.html + '</li>'; }).join('') + '</ul>';
       else if (!missing.length) html += '<div class="hazard-none">No hazards in the outlooks for Sullivan or Windsor through Day 7.</div>';
       if (missing.length) html += '<div class="hazard-missing">(' + esc(missing.join(', ')) + ' not available)</div>';
+      staleWarnings.forEach(function (w) { html += '<div class="hazard-missing">' + esc(w) + '</div>'; });
       box.innerHTML = html;
     });
   }

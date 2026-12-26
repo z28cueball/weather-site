@@ -5,7 +5,8 @@
    start and end (YYYY-MM-DD, the hazard's Start Date and End Date). Collection has created and valid (from the KML name).
    Sources: the KML files behind the WPC Day 3-7 Hazards Outlook map
    https://www.wpc.ncep.noaa.gov/threats/final/Prcp_D3_7.kml, Temp_D3_7.kml, Soils_D3_7.kml, Wildfires_D3_7.kml, FloodingHazards.kml
-   Cached 30 minutes in cache/hazards37.geojson; the older copy is served if WPC cannot be reached.
+   Saved in cache/hazards37.geojson and served while WPC's KML files have not changed (Last-Modified);
+   otherwise fetched again before serving. The older copy is served, with wx_warning, only if WPC cannot be reached.
    If some KML files cannot be read, "missing" lists them. */
 require __DIR__ . '/common.php';
 
@@ -75,11 +76,29 @@ function h37_refresh($path) {
   return true;
 }
 
-if (is_file($path) && filesize($path) > 0) {
-  $stale = !wx_fresh($path, $maxAge);
-  wx_serve_later($path, 'application/json', $stale ? 'stale-refreshing' : 'fresh');
-  if ($stale && wx_lock_refresh('hazards37')) h37_refresh($path);
-  exit;
+/* Freshness: Last-Modified (HEAD) of the five KML files. */
+function h37_signal() {
+  global $KINDS;
+  return wx_signal('hazards37', function () use ($KINDS) {
+    $parts = array();
+    foreach ($KINDS as $kind => $url) {
+      $h = wx_head($url);
+      if ($h === null) return null;
+      $parts[] = $kind . '=' . ($h['code'] >= 200 && $h['code'] < 300 ? ($h['mtime'] !== null ? $h['mtime'] : $h['etag']) : 'missing');
+    }
+    return implode(';', $parts);
+  });
 }
-if (h37_refresh($path)) wx_serve($path, 'application/json', 'refreshed');
-wx_fail('WPC Day 3-7 Hazards Outlook data not available');
+function h37_is_current($path) {
+  $sig = h37_signal();
+  if ($sig === null) return wx_fresh($path, 1800) ? true : null;
+  $m = wx_meta_read($path);
+  return isset($m['sig']) && $m['sig'] === $sig;
+}
+function h37_refresh_checked($path) {
+  $sig = h37_signal();
+  if (!h37_refresh($path)) return false;
+  wx_meta_write($path, array('sig' => $sig));
+  return true;
+}
+wx_serve_checked($path, 'application/json', 'hazards37', 'h37_is_current', 'h37_refresh_checked', 'WPC unavailable', 1800);

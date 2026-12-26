@@ -13,7 +13,8 @@
      over the lon/lat corners xmin -125.811668332, ymin 24.714103649, xmax -64.964629385, ymax 57.560767331,
      so columns are linear in longitude and rows are linear in Web Mercator y (not in latitude).
    PNG colors: 10-30% (1,191,206), 30-50% (247,255,3), 50-80% (255,0,0), >80% (153,0,153).
-   Cached 30 minutes in cache/; older copies are served if WPC cannot be reached. Needs the GD extension. */
+   Saved in cache/ with WPC's Last Update text, and served while that text is unchanged;
+   otherwise redrawn before serving. Older copies are served, with a warning, only if WPC cannot be reached. Needs the GD extension. */
 require __DIR__ . '/common.php';
 
 $day = isset($_GET['day']) ? intval($_GET['day']) : 0;
@@ -28,18 +29,33 @@ if ($day < 1 || $day > 4 || !in_array($type, array('snow', 'ice'), true) ||
 define('WSOIMG_BASE', 'https://www.wpc.ncep.noaa.gov/wwd/wso/images/');
 $maxAge = 1800;
 
-/* Download $url into the cache if the cached copy is missing or older than 30 minutes.
+/* WPC's "Last Update" text, cached 60 s. Null if WPC cannot be reached. */
+function wsoimg_update_text() {
+  return wx_signal('wso_last_update', function () {
+    $b = wx_fetch(WSOIMG_BASE . 'wso_last_update.txt', 20);
+    if ($b === null || !preg_match('/Last Update:\s*(\d{4}Z\s+\w{3}\s+\w{3}\s+\d{1,2}\s+\d{4})/i', $b, $m)) return null;
+    wx_save(wx_cache_path('wsoimg_last_update.txt'), $b);
+    return trim($m[1]);
+  });
+}
+
+/* Download $url into the cache unless the cached copy was saved for WPC's current "Last Update".
    Returns the cache path if a copy (fresh, refreshed or older) exists, else null. */
 function wsoimg_cached($name, $url, $check) {
   $path = wx_cache_path($name);
   $have = is_file($path) && filesize($path) > 0;
-  if ($have && wx_fresh($path, 1800)) return $path;
-  if ($have && !wx_lock_refresh($name)) return $path;
+  $up = wsoimg_update_text();
+  $m = wx_meta_read($path);
+  if ($have && $up !== null && isset($m['update']) && $m['update'] === $up) return $path;
+  if ($have && $up === null && wx_fresh($path, 1800)) return $path;
+  if ($have && $up === null) return $path;
   $body = wx_fetch($url, 60);
-  if ($body !== null && $check($body)) { wx_save($path, $body); return $path; }
+  if ($body !== null && $check($body)) { wx_save($path, $body); wx_meta_write($path, array('update' => $up)); return $path; }
   return $have ? $path : null;
 }
-function wsoimg_is_png($b) { return strlen($b) > 1000 && substr($b, 0, 8) === "\x89PNG\r\n\x1a\n"; }
+function wsoimg_is_png($b) { return strlen($b) > 1000 && substr($b, 0, 8) === "‰PNG
+
+"; }
 function wsoimg_src($type, $day) {
   $n = 'WSO_' . ($type === 'snow' ? 'sn' : 'ice') . '_d' . $day;
   return wsoimg_cached('wsoimg_src_' . $n . '.png', WSOIMG_BASE . $n . '.png', 'wsoimg_is_png');
@@ -47,7 +63,10 @@ function wsoimg_src($type, $day) {
 
 /* "Winter Storm Outlook - Last Update: 1734Z Thu Dec 24 2026" -> "1734Z Thu Dec 24 2026" */
 function wsoimg_issue() {
-  $p = wsoimg_cached('wsoimg_last_update.txt', WSOIMG_BASE . 'wso_last_update.txt', function ($b) { return stripos($b, 'Last Update:') !== false; });
+  $u = wsoimg_update_text();
+  if ($u !== null) return $u;
+  $p = wx_cache_path('wsoimg_last_update.txt');
+  $p = is_file($p) ? $p : null;
   if ($p && preg_match('/Last Update:\s*(\d{4}Z\s+\w{3}\s+\w{3}\s+\d{1,2}\s+\d{4})/i', file_get_contents($p), $m)) return trim($m[1]);
   return null;
 }
@@ -157,12 +176,12 @@ if ($status) {
   $cats = null;
   $cp = wx_cache_path('wsoimgm_cats_' . $type . '_d' . $day . '.json');
   $rp = wx_cache_path('wsoimgm_conus_' . $type . '_d' . $day . '.png');
-  $srcName = 'WSO_' . ($type === 'snow' ? 'sn' : 'ice') . '_d' . $day;
-  $sp = wx_cache_path('wsoimg_src_' . $srcName . '.png');
-  $catsOk = is_file($cp) && is_file($rp) && wx_fresh($rp, $maxAge) && is_file($sp) && filemtime($cp) >= filemtime($sp);
+  $up = wsoimg_update_text();
+  $rm = wx_meta_read($rp);
+  $catsOk = is_file($cp) && is_file($rp) && ($up !== null ? (isset($rm['update']) && $rm['update'] === $up) : wx_fresh($rp, $maxAge));
   if (!$catsOk && function_exists('imagecreatetruecolor')) {
     $out = wsoimg_render($type, $day, 'conus');
-    if ($out) { wx_save($rp, $out[0]); wx_save($cp, json_encode($out[1])); }
+    if ($out) { wx_save($rp, $out[0]); wx_save($cp, json_encode($out[1])); wx_meta_write($rp, array('update' => wsoimg_update_text())); }
   }
   if (is_file($cp)) $cats = json_decode(file_get_contents($cp), true);
   $issue = wsoimg_issue();
@@ -174,16 +193,22 @@ if ($status) {
 
 if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not available');
 $path = wx_cache_path('wsoimgm_' . $view . '_' . $type . '_d' . $day . '.png');
-$have = is_file($path) && filesize($path) > 0;
-if ($have && wx_fresh($path, $maxAge)) wx_serve($path, 'image/png', 'fresh');
-if ($have) {
-  wx_serve_later($path, 'image/png', 'stale-refreshing');
-  if (wx_lock_refresh('wsoimg_' . $view . '_' . $type . '_d' . $day)) {
-    $out = wsoimg_render($type, $day, $view);
-    if ($out) wx_save($path, $out[0]);
-  }
-  exit;
+
+function wsoimg_is_current($path) {
+  $up = wsoimg_update_text();
+  if ($up === null) return wx_fresh($path, 1800) ? true : null;
+  $m = wx_meta_read($path);
+  return isset($m['update']) && $m['update'] === $up;
 }
-$out = wsoimg_render($type, $day, $view);
-if ($out) { wx_save($path, $out[0]); wx_serve($path, 'image/png', 'refreshed'); }
-wx_fail('WPC Winter Storm Outlook image not available');
+function wsoimg_refresh_checked($path) {
+  global $type, $day, $view;
+  $up = wsoimg_update_text();
+  if ($up === null) return false; /* WPC cannot be reached: keep the older copy and warn */
+  $out = wsoimg_render($type, $day, $view);
+  if (!$out) return false;
+  wx_save($path, $out[0]);
+  wx_meta_write($path, array('update' => $up));
+  if ($view === 'conus') wx_save(wx_cache_path('wsoimgm_cats_' . $type . '_d' . $day . '.json'), json_encode($out[1]));
+  return true;
+}
+wx_serve_checked($path, 'image/png', 'wsoimg_' . $view . '_' . $type . '_d' . $day, 'wsoimg_is_current', 'wsoimg_refresh_checked', 'WPC unavailable', 1800);

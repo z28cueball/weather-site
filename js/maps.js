@@ -450,11 +450,6 @@
     if (!winterData[live]) {
       winterData[live] = fetch(live, { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        if (WX.isStale(r)) WX.whenFresh(live, function (fc) {
-          if (!fc || !fc.features) return;
-          winterData[live] = Promise.resolve({ fc: fc, live: true });
-          WX.redrawDrawn();
-        });
         return r.json();
       }).then(function (fc) {
         if (!fc || !fc.features) throw new Error('bad data');
@@ -472,7 +467,7 @@
     return getWinterData('php/wssi.php?day=' + day, 'data/wssi_day' + day + '.json').then(function (res) {
       var f0 = res.fc.features && res.fc.features[0], p = f0 ? f0.properties : {};
       var sub = (res.live ? '' : 'Saved snapshot. ') + (p.issue_time ? 'Issued ' + p.issue_time : '') +
-        (p.start_time ? ', valid ' + p.start_time + ' to ' + p.end_time : '');
+        (p.start_time ? ', valid ' + p.start_time + ' to ' + p.end_time : '') + (res.fc.wx_warning ? '. ' + res.fc.wx_warning : '');
       drawFilled(canvas, spec, res.fc, function (q) { return WSSI_FILL[String(q.impact || '').toUpperCase()] || null; },
         'WPC Day ' + day + ' Winter Storm Severity Index, overall impacts', sub, 'No winter storm impacts in this outlook.');
     });
@@ -482,7 +477,7 @@
     var day = spec.day, type = spec.ptype === 'ice' ? 'ice' : 'snow';
     var f0 = res.fc.features && res.fc.features[0], p = f0 ? f0.properties : {};
     var sub = (res.live ? '' : 'Saved snapshot. ') + (p.issue_time ? 'Issued ' + p.issue_time : '') +
-      (p.valid_time ? ', 24 hours ending ' + p.valid_time : '');
+      (p.valid_time ? ', 24 hours ending ' + p.valid_time : '') + (res.fc.wx_warning ? '. ' + res.fc.wx_warning : '');
     drawFilled(canvas, spec, res.fc, function (q) { return wsoStyle(q.outlook); },
       'WPC Day ' + day + ' Winter Storm Outlook, ' + (type === 'ice' ? 'freezing rain' : 'snow'), sub, 'No areas of 10% or more in this outlook.');
   }
@@ -497,17 +492,7 @@
       img.onload = function () { resolve(img); };
       img.onerror = function () { reject(new Error('WSO image not available')); };
       var wsoUrl = 'php/wsoimg.php?type=' + type + '&day=' + day + '&view=' + view;
-      if (!WX.sitePhp(wsoUrl)) { img.src = wsoUrl; return; }
-      /* Read through fetch so the X-WX-Cache header can be checked; if an older saved copy was served,
-         the card is drawn again once the refreshed copy is served. */
-      fetch(wsoUrl, { cache: 'no-store' }).then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        var stale = WX.isStale(r);
-        return r.blob().then(function (b) {
-          img.src = URL.createObjectURL(b);
-          if (stale) WX.whenImageFresh(wsoUrl, function () { if (canvas.isConnected) WX.redrawDrawn(); });
-        });
-      }).catch(function () { img.src = wsoUrl; });
+      img.src = wsoUrl;
     }).then(function (img) {
       var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
       var ctx = m.ctx;
@@ -592,13 +577,6 @@
       var d47url = 'php/winterd47.php?day=' + day;
       d47Data[day] = fetch(d47url, { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
-        if (WX.isStale(r)) WX.whenFresh(d47url, function (fc) {
-          if (!fc || !fc.features) return;
-          d47Data[day] = Promise.resolve(fc);
-          var srcEl = document.getElementById('d47-src');
-          if (srcEl) { delete srcEl.dataset.updated; if (srcEl._wxUpdated) srcEl._wxUpdated.nodeValue = ''; }
-          WX.redrawDrawn();
-        });
         return r.json();
       }).then(function (fc) {
         if (!fc || !fc.features) throw new Error('bad data');
@@ -628,7 +606,7 @@
         srcEl._wxUpdated.nodeValue = ' Updated ' + fc.updated + '.';
       }
       var sub = (fc.updated ? 'Updated ' + fc.updated : '') +
-        (fc.valid_start ? (fc.updated ? ', ' : '') + 'valid 12Z ' + d47Date(fc.valid_start) + ' to 12Z ' + d47Date(fc.valid_end) : '');
+        (fc.valid_start ? (fc.updated ? ', ' : '') + 'valid 12Z ' + d47Date(fc.valid_start) + ' to 12Z ' + d47Date(fc.valid_end) : '') + (fc.wx_warning ? '. ' + fc.wx_warning : '');
       WX.title(m, 'WPC Day ' + day + ' Winter Weather Outlook' + ' (' + VIEW_NAMES[view] + ')',
         sub, '#000000', '#ffffff');
       var items = [10, 30, 50, 70, 90].map(function (k) {

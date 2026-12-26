@@ -5,7 +5,7 @@
    cat is 10, 30, 50 or 80 (lower edge of the 10-30, 30-50, 50-80, >80% bands), 0 if no band of 10% or more, or null if not read.
    Placement as documented in php/wsoimg.php: columns linear in longitude, rows linear in Web Mercator y,
    corners xmin -125.811668332, ymin 24.714103649, xmax -64.964629385, ymax 57.560767331.
-   Cached 30 minutes in cache/wsocounty.json. Needs the GD extension. */
+   Saved in cache/wsocounty.json and served while WPC's Last Update text is unchanged; otherwise recomputed before serving. Needs the GD extension. */
 require __DIR__ . '/common.php';
 
 if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not available');
@@ -16,9 +16,11 @@ $COUNTIES = array('33019', '50027');
 function wc_cached($name, $url) {
   $p = wx_cache_path($name);
   $have = is_file($p) && filesize($p) > 0;
-  if ($have && wx_fresh($p, 1800)) return $p;
+  $up = wsoimg_update_text_wc();
+  $m = wx_meta_read($p);
+  if ($have && (($up !== null && isset($m['update']) && $m['update'] === $up) || ($up === null))) return $p;
   $body = wx_fetch($url, 60);
-  if ($body !== null && strlen($body) > 1000 && substr($body, 0, 8) === "\x89PNG\r\n\x1a\n") { wx_save($p, $body); return $p; }
+  if ($body !== null && strlen($body) > 1000 && substr($body, 0, 8) === "\x89PNG\r\n\x1a\n") { wx_save($p, $body); wx_meta_write($p, array('update' => $up)); return $p; }
   return $have ? $p : null;
 }
 
@@ -148,11 +150,25 @@ function wc_refresh($path) {
   return true;
 }
 
-if (is_file($path) && filesize($path) > 0) {
-  $stale = !wx_fresh($path, $maxAge);
-  wx_serve_later($path, 'application/json', $stale ? 'stale-refreshing' : 'fresh');
-  if ($stale && wx_lock_refresh('wsocounty')) wc_refresh($path);
-  exit;
+/* WPC's Winter Storm Outlook "Last Update" text, cached 60 s (same signal file as php/wsoimg.php). */
+function wsoimg_update_text_wc() {
+  return wx_signal('wso_last_update', function () {
+    $b = wx_fetch('https://www.wpc.ncep.noaa.gov/wwd/wso/images/wso_last_update.txt', 20);
+    if ($b === null || !preg_match('/Last Update:\s*(\d{4}Z\s+\w{3}\s+\w{3}\s+\d{1,2}\s+\d{4})/i', $b, $m)) return null;
+    return trim($m[1]);
+  });
 }
-if (wc_refresh($path)) wx_serve($path, 'application/json', 'refreshed');
-wx_fail('WPC Winter Storm Outlook image data not available');
+function wc_is_current($path) {
+  $up = wsoimg_update_text_wc();
+  if ($up === null) return wx_fresh($path, 1800) ? true : null;
+  $m = wx_meta_read($path);
+  return isset($m['update']) && $m['update'] === $up;
+}
+function wc_refresh_checked($path) {
+  $up = wsoimg_update_text_wc();
+  if ($up === null) return false; /* WPC cannot be reached: keep the older copy and warn */
+  if (!wc_refresh($path)) return false;
+  wx_meta_write($path, array('update' => $up));
+  return true;
+}
+wx_serve_checked($path, 'application/json', 'wsocounty', 'wc_is_current', 'wc_refresh_checked', 'WPC unavailable', 1800);

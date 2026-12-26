@@ -4,13 +4,13 @@
    max is the highest probability (0-1) of any source grid cell that touches the county, or null if the county
    has no data. Products: pw24ige4p00, pw24ige8p00, pw24ige12p0 (4/8/12 inch snow or more), pz24ige0p25 (0.25 inch ice or more).
    Same source, cycle choice and grid as the maps drawn by php/ppp.php (WPC GeoTIFF, web mercator, 1000 m cells).
-   Cached 30 minutes in cache/pppcounty.json; the older copy is served if WPC cannot be reached. */
+   Saved in cache/pppcounty_v3.json and served while it is from WPC's newest run; otherwise recomputed before serving.
+   The older copy is served, with wx_warning, only if WPC cannot be reached. */
 require __DIR__ . '/common.php';
 
 $PRODS = array('pw24ige4p00', 'pw24ige8p00', 'pw24ige12p0', 'pz24ige0p25');
 $COUNTIES = array('33019', '50027');
-$maxAge = 1800;
-$path = wx_cache_path('pppcounty.json');
+$path = wx_cache_path('pppcounty_v3.json'); /* v3: Day 1-3 periods from the newest run */
 
 /* ---------------- GeoTIFF reader (classic TIFF, little or big endian) ---------------- */
 function wx_read_geotiff($b) {
@@ -175,48 +175,80 @@ function pc_county_max($W, $H, $data, $le, $c) {
   return $best === null ? null : round($best, 4);
 }
 
+require_once __DIR__ . '/pppperiods.php';
+
+/* Downloads one product for one day. Uses the plan's run; if that run lacks this day's file, the same
+   valid period from the newest of the previous runs that has it. Returns array(cycle, fh, W, H, data, le) or null. */
+function pc_get($plan, $day, $prod) {
+  $cycle = $plan['cycle'];
+  $fh = $plan['steps'][$day];
+  $t0 = ppp_cycle_time($cycle);
+  for ($back = 0; $back <= 3; $back++) {
+    $c = gmdate('YmdH', $t0 - $back * 3600);
+    $f = $fh + $back;
+    $tif = wx_fetch(ppp_file_url($c, $prod, $f), 60);
+    if ($tif === null || strlen($tif) <= 1000 || (substr($tif, 0, 2) !== 'II' && substr($tif, 0, 2) !== 'MM')) continue;
+    try {
+      list($W, $H, $data, $le) = wx_read_geotiff($tif);
+    } catch (Exception $e) { continue; }
+    return array($c, $f, $W, $H, $data, $le);
+  }
+  return null;
+}
+
 function pc_refresh($path) {
   global $PRODS, $COUNTIES;
   @set_time_limit(180);
   $counties = pc_counties($COUNTIES);
   if (count($counties) < count($COUNTIES)) return false;
-  $js = wx_fetch('https://www.wpc.ncep.noaa.gov/Prob_Precip/current_cycle_co.js', 15);
-  if ($js === null || !preg_match("/cycle\\s*=\\s*'(\\d{10})'/", $js, $m)) return false;
-  $latest = $m[1];
-  $t0 = gmmktime(intval(substr($latest, 8, 2)), 0, 0, intval(substr($latest, 4, 2)), intval(substr($latest, 6, 2)), intval(substr($latest, 0, 4)));
   $out = array('days' => array());
   $any = false;
+  $plans = array();
+  foreach ($PRODS as $prod) {
+    $plan = ppp_plan($prod);
+    if (!is_array($plan)) return false;
+    $plans[$prod] = $plan;
+  }
   foreach (array(1, 2, 3) as $day) {
     $out['days'][$day] = array();
     foreach ($PRODS as $prod) {
       $res = null;
-      /* Same choice as php/ppp.php: this cycle, else the newest of the previous 6 hourly cycles that has the file. */
-      for ($back = 0; $back <= 6 && $res === null; $back++) {
-        $cycle = gmdate('YmdH', $t0 - $back * 3600);
-        $fh = 24 * $day - (intval(substr($cycle, 8, 2)) % 6);
-        $url = 'https://www.wpc.ncep.noaa.gov/Prob_Precip/hourly-data/co/' . $cycle . '/geotiff/ppp_ndfd_co_' . $prod . '_' . $cycle . 'f' . sprintf('%03d', $fh) . '.geotiff';
-        $tif = wx_fetch($url, 60);
-        if ($tif === null || strlen($tif) <= 1000 || (substr($tif, 0, 2) !== 'II' && substr($tif, 0, 2) !== 'MM')) continue;
-        try {
-          list($W, $H, $data, $le) = wx_read_geotiff($tif);
-        } catch (Exception $e) { continue; }
-        $res = array('cycle' => $cycle);
-        foreach ($counties as $id => $c) $res[$id] = pc_county_max($W, $H, $data, $le, $c);
+      $got = pc_get($plans[$prod], $day, $prod);
+      if ($got !== null) {
+        list($c, $f, $W, $H, $data, $le) = $got;
+        $res = array('cycle' => $c, 'fh' => $f, 'span' => ppp_span_text($c, $f));
+        foreach ($counties as $id => $c2) $res[$id] = pc_county_max($W, $H, $data, $le, $c2);
       }
       if ($res !== null) $any = true;
       $out['days'][$day][$prod] = $res;
     }
   }
   if (!$any) return false;
+  $out['cycle'] = $plans[$PRODS[0]]['cycle'];
   wx_save($path, json_encode($out));
   return true;
 }
 
-if (is_file($path) && filesize($path) > 0) {
-  $stale = !wx_fresh($path, $maxAge);
-  wx_serve_later($path, 'application/json', $stale ? 'stale-refreshing' : 'fresh');
-  if ($stale && wx_lock_refresh('pppcounty')) pc_refresh($path);
-  exit;
+/* Current if every product and day in the saved copy is from the run and period the newest run gives. */
+function pc_is_current($path) {
+  global $PRODS;
+  $j = json_decode(file_get_contents($path), true);
+  if (!is_array($j) || !isset($j['days'])) return false;
+  foreach ($PRODS as $prod) {
+    $plan = ppp_plan($prod);
+    if (!is_array($plan)) return null;
+    foreach (array(1, 2, 3) as $day) {
+      $row = isset($j['days'][$day][$prod]) ? $j['days'][$day][$prod] : null;
+      if (!is_array($row) || !isset($row['fh'])) return false;
+      $want = $plan['steps'][$day];
+      if ($row['cycle'] === $plan['cycle'] && intval($row['fh']) === $want) continue;
+      $endSaved = ppp_cycle_time($row['cycle']) + intval($row['fh']) * 3600;
+      $endPlan = ppp_cycle_time($plan['cycle']) + $want * 3600;
+      if ($endSaved === $endPlan && $row['cycle'] < $plan['cycle'] && ppp_has_file($plan['cycle'], $prod, $want) !== true) continue;
+      return false;
+    }
+  }
+  return true;
 }
-if (pc_refresh($path)) wx_serve($path, 'application/json', 'refreshed');
-wx_fail('WPC snow/ice probability data not available');
+
+wx_serve_checked($path, 'application/json', 'pppcounty', 'pc_is_current', 'pc_refresh', 'WPC unavailable');

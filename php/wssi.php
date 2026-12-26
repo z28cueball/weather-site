@@ -5,7 +5,8 @@
    https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/wpc_wssi/MapServer
    Overall impact layers: Day 1 = 1, Day 2 = 2, Day 3 = 3. The service returns at most 2000 features
    per query, so pages are requested with resultOffset until the last page.
-   Cached 30 minutes in cache/wssi_dayN.geojson; the older copy is served if the service cannot be reached. */
+   Saved in cache/wssi_dayN.geojson and served while its issue time is the service's current issue time;
+   otherwise fetched again before serving. The older copy is served, with wx_warning, only if the service cannot be reached. */
 require __DIR__ . '/common.php';
 
 $day = isset($_GET['day']) ? intval($_GET['day']) : 0;
@@ -33,12 +34,39 @@ function wssi_refresh($day, $path) {
   return true;
 }
 
-/* A saved copy is always served right away; if it is older than 30 minutes it is refreshed after sending. */
-if (is_file($path) && filesize($path) > 0) {
-  $stale = !wx_fresh($path, $maxAge);
-  wx_serve_later($path, 'application/json', $stale ? 'stale-refreshing' : 'fresh');
-  if ($stale && wx_lock_refresh('wssi_day' . $day)) wssi_refresh($day, $path);
-  exit;
+/* Issue time of the current WSSI Day $day, from a small query without geometry. Null if it cannot be read
+   (for example a day with no impact areas has no issue time); then the copy is current for 30 minutes. */
+function wssi_issue($day) {
+  return wx_signal('wssi_issue_day' . $day, function () use ($day) {
+    $url = 'https://mapservices.weather.noaa.gov/vector/rest/services/outlooks/wpc_wssi/MapServer/' . $day .
+      '/query?where=1%3D1&outFields=issue_time&returnGeometry=false&returnDistinctValues=true&f=json';
+    $b = wx_fetch($url, 20);
+    if ($b === null) return null;
+    $j = json_decode($b, true);
+    if (!is_array($j) || isset($j['error'])) return null;
+    if (empty($j['features'])) return 'empty';
+    $t = array();
+    foreach ($j['features'] as $f) if (isset($f['properties']['issue_time'])) $t[] = $f['properties']['issue_time'];
+    elseif (isset($f['attributes']['issue_time'])) $t[] = $f['attributes']['issue_time'];
+    sort($t);
+    return $t ? implode('|', $t) : 'empty';
+  });
 }
-if (wssi_refresh($day, $path)) wx_serve($path, 'application/json', 'refreshed');
-wx_fail('WPC Winter Storm Severity Index data not available');
+function wssi_is_current($path) {
+  global $day;
+  $up = wssi_issue($day);
+  if ($up === null || $up === 'empty') return wx_fresh($path, 1800);
+  $m = wx_meta_read($path);
+  return isset($m['issue']) && $m['issue'] === $up;
+}
+function wssi_refresh_checked($path) {
+  global $day;
+  if (!wssi_refresh($day, $path)) return false;
+  $j = json_decode(file_get_contents($path), true);
+  $t = array();
+  if (isset($j['features'])) foreach ($j['features'] as $f) if (isset($f['properties']['issue_time'])) $t[$f['properties']['issue_time']] = 1;
+  $t = array_keys($t); sort($t);
+  wx_meta_write($path, array('issue' => $t ? implode('|', $t) : 'empty'));
+  return true;
+}
+wx_serve_checked($path, 'application/json', 'wssi_day' . $day, 'wssi_is_current', 'wssi_refresh_checked', 'WPC unavailable', 1800);

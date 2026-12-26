@@ -6,6 +6,7 @@
    php/ppp.php?day=1..3&prod=pw24ige4p00|pw24ige8p00|pw24ige12p0|pz24ige0p25&view=local|ne|conus -> PNG
    Reads WPC's GeoTIFF (32-bit float, deflate) directly with zlib; needs the GD extension to draw. */
 require __DIR__ . '/common.php';
+require __DIR__ . '/pppperiods.php';
 
 $PRODS = array(
   'pw24ige4p00' => '4" Snow or More',
@@ -16,51 +17,93 @@ $PRODS = array(
 $day = isset($_GET['day']) ? intval($_GET['day']) : 0;
 $prod = isset($_GET['prod']) ? $_GET['prod'] : '';
 $view = isset($_GET['view']) ? $_GET['view'] : 'ne';
+/* Spans of Days 1-3 for the captions and the Overview hazard lines:
+   php/ppp.php?spans=1 -> JSON {cycle, days: {1: {cycle, fh, span}, ...}, wx_warning if WPC is unavailable} */
+if (isset($_GET['spans'])) {
+  header('Content-Type: application/json');
+  header('Cache-Control: no-cache');
+  $plan = ppp_plan('pw24ige4p00');
+  $sp = wx_cache_path('ppp_v3_spans.json');
+  if (is_array($plan)) {
+    $out = array('cycle' => $plan['cycle'], 'days' => array());
+    foreach ($plan['steps'] as $d => $fh) $out['days'][$d] = array('cycle' => $plan['cycle'], 'fh' => $fh, 'span' => ppp_span_text($plan['cycle'], $fh));
+    wx_save($sp, json_encode($out));
+    echo json_encode($out);
+    exit;
+  }
+  if (is_file($sp)) {
+    $out = json_decode(file_get_contents($sp), true);
+    $out['wx_warning'] = 'WPC unavailable, showing ' . ppp_saved_label($sp, $out['cycle']);
+    header('X-WX-Cache: stale');
+    echo json_encode($out);
+    exit;
+  }
+  http_response_code(503);
+  echo json_encode(array('error' => 'WPC probability data not available'));
+  exit;
+}
+
 if ($day < 1 || $day > 3 || !isset($PRODS[$prod]) || !in_array($view, array('local', 'ne', 'conus'), true)) {
   http_response_code(400); exit('bad parameters');
 }
 if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not available');
 
-$maxAge = 1800; /* 30 minutes; WPC updates the probabilities hourly */
-$path = wx_cache_path('ppp_v2_' . $view . '_d' . $day . '_' . $prod . '.png'); /* v2: shared filled-map style */
+
+$path = wx_cache_path('ppp_v3_' . $view . '_d' . $day . '_' . $prod . '.png'); /* v3: Day 1-3 periods from the newest run, larger legend and run text */
 
 function ppp_refresh($day, $prod, $label, $view, $path) {
   @set_time_limit(120);
+  $plan = ppp_plan($prod);
+  if (!is_array($plan)) return false;
   $png = null;
+  $cycle = $plan['cycle'];
+  $fh = $plan['steps'][$day];
   try {
-    $js = wx_fetch('https://www.wpc.ncep.noaa.gov/Prob_Precip/current_cycle_co.js', 15);
-    if ($js !== null && preg_match("/cycle\s*=\s*'(\d{10})'/", $js, $m)) {
-      $latest = $m[1];
-      /* WPC posts the later forecast hours some time after a new cycle is announced (Day 3 can be missing
-         for a while). If this cycle does not have the file yet, use the newest of the previous 6 hourly cycles that does. */
-      $t0 = gmmktime(intval(substr($latest, 8, 2)), 0, 0, intval(substr($latest, 4, 2)), intval(substr($latest, 6, 2)), intval(substr($latest, 0, 4)));
-      for ($back = 0; $back <= 6 && $png === null; $back++) {
-        $cycle = gmdate('YmdH', $t0 - $back * 3600);
-        /* 24 h periods end at 00/06/12/18Z, so fhour = 24*day - (cycleHour mod 6). */
-        $fh = 24 * $day - (intval(substr($cycle, 8, 2)) % 6);
-        $url = 'https://www.wpc.ncep.noaa.gov/Prob_Precip/hourly-data/co/' . $cycle . '/geotiff/ppp_ndfd_co_' . $prod . '_' . $cycle . 'f' . sprintf('%03d', $fh) . '.geotiff';
-        $tif = wx_fetch($url, 60);
-        if ($tif !== null && strlen($tif) > 1000 && (substr($tif, 0, 2) === 'II' || substr($tif, 0, 2) === 'MM')) {
-          $png = wx_render_ppp($tif, $day, $prod, $label, $view, $cycle);
-        }
+    /* If this run does not have this day's file, use the same period from the newest of the previous runs that has it. */
+    $t0 = ppp_cycle_time($cycle);
+    for ($back = 0; $back <= 3 && $png === null; $back++) {
+      $c = gmdate('YmdH', $t0 - $back * 3600);
+      $f = $fh + $back; /* same valid period: one hour earlier in the run, one step later */
+      if ($back > 0 && ppp_has_file($c, $prod, $f) !== true) continue;
+      $tif = wx_fetch(ppp_file_url($c, $prod, $f), 60);
+      if ($tif !== null && strlen($tif) > 1000 && (substr($tif, 0, 2) === 'II' || substr($tif, 0, 2) === 'MM')) {
+        $png = wx_render_ppp($tif, $day, $prod, $label, $view, $c, $f);
+        if ($png !== null) { $cycle = $c; $fh = $f; }
       }
     }
   } catch (Exception $e) {
     $png = null;
   }
-  if ($png !== null) wx_save($path, $png);
-  return $png !== null;
+  if ($png === null) return false;
+  wx_save($path, $png);
+  $meta = array('cycle' => $cycle, 'fh' => $fh, 'span' => ppp_span_text($cycle, $fh));
+  $lab = ppp_saved_label($path, $cycle);
+  if ($lab) $meta['label'] = $lab . ' run';
+  wx_meta_write($path, $meta);
+  return true;
 }
 
-/* A saved copy is always served right away; if it is older than 30 minutes it is refreshed after sending. */
-if (is_file($path) && filesize($path) > 0) {
-  $stale = !wx_fresh($path, $maxAge);
-  wx_serve_later($path, 'image/png', $stale ? 'stale-refreshing' : 'fresh');
-  if ($stale && wx_lock_refresh('ppp_' . $view . '_d' . $day . '_' . $prod)) ppp_refresh($day, $prod, $PRODS[$prod], $view, $path);
-  exit;
+/* Current if the saved copy is from the run and period the newest run gives for this day. */
+function ppp_is_current($path) {
+  global $day, $prod;
+  $plan = ppp_plan($prod);
+  if ($plan === null) return null;
+  if ($plan === false) return null;
+  $m = wx_meta_read($path);
+  if (!isset($m['cycle'], $m['fh'])) return false;
+  if ($m['cycle'] === $plan['cycle'] && intval($m['fh']) === $plan['steps'][$day]) return true;
+  /* A copy drawn from an earlier run for the same valid period, because this run's file was not posted then:
+     current only while this run still lacks the file. */
+  $endSaved = ppp_cycle_time($m['cycle']) + intval($m['fh']) * 3600;
+  $endPlan = ppp_cycle_time($plan['cycle']) + $plan['steps'][$day] * 3600;
+  if ($endSaved === $endPlan && $m['cycle'] < $plan['cycle']) return ppp_has_file($plan['cycle'], $prod, $plan['steps'][$day]) !== true;
+  return false;
 }
-if (ppp_refresh($day, $prod, $PRODS[$prod], $view, $path)) wx_serve($path, 'image/png', 'refreshed');
-wx_fail('WPC probability map not available');
+
+wx_serve_checked($path, 'image/png', 'ppp_v3_' . $view . '_d' . $day . '_' . $prod,
+  'ppp_is_current',
+  function ($path) use ($day, $prod, $view, $PRODS) { return ppp_refresh($day, $prod, $PRODS[$prod], $view, $path); },
+  'WPC unavailable');
 
 /* ---------------- GeoTIFF reader (classic TIFF, little or big endian) ---------------- */
 function wx_read_geotiff($b) {
@@ -151,6 +194,13 @@ function wx_load_js_geojson($file, $var) {
   return json_decode($s, true);
 }
 
+/* Bold font for the titles and legend. */
+function wx_font_bold() {
+  foreach (array('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf',
+                 '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', '/usr/share/fonts/liberation/LiberationSans-Bold.ttf') as $f) if (is_file($f)) return $f;
+  return wx_font();
+}
+
 function wx_font() {
   $c = array(
     dirname(__DIR__) . '/fonts/DejaVuSans.ttf',
@@ -176,7 +226,7 @@ function wx_text($im, $size, $x, $y, $text, $color, $font, $stroke = null) {
   }
 }
 
-function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
+function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle, $fh) {
   list($SW, $SH, $data, $le) = wx_read_geotiff($tif);
   $unpackFmt = $le ? 'g' : 'G';
 
@@ -197,7 +247,8 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
   }
   $xmin = min($xs); $xmax = max($xs); $ymin = min($ys); $ymax = max($ys);
   $w = intval(($xmax - $xmin) / $scale); $h = intval(($ymax - $ymin) / $scale);
-  $top = intval($h * 0.07) + 10;
+  $fs = max(16, intval($w / 38)); /* title size; the band above the map holds three lines */
+  $top = 10 + intval($fs * 1.3) + intval($fs * 1.1) * 2 + 10;
 
   $im = imagecreatetruecolor($w, $h + $top);
   /* Shared look of the site's filled maps: light blue water, white land (states filled below, before the data). */
@@ -273,30 +324,33 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle) {
   $drawFc(wx_load_js_geojson('states.js', 'WX_STATES'), imagecolorallocate($im, 64, 64, 64), 1);
   imagefilledrectangle($im, 0, 0, $w - 1, $top - 1, $white);
 
-  /* titles and legend */
-  $font = wx_font();
+  /* titles and legend: larger and bold, in the band above the map (title, run, valid span) and a compact legend panel */
+  $font = wx_font_bold();
   $black = imagecolorallocate($im, 0, 0, 0);
-  $gray = imagecolorallocate($im, 60, 60, 60);
-  $fs = max(14, intval($w / 45));
-  wx_text($im, $fs, 8, 4 + $fs, 'Day ' . $day . ': Chance of ' . $label . '  (' . ($view === 'ne' ? 'Northeast' : ($view === 'local' ? 'Local' : 'Nationwide')) . ')', $black, $font);
+  $gray = imagecolorallocate($im, 40, 40, 40);
+  $vname = $view === 'ne' ? 'Northeast' : ($view === 'local' ? 'Local' : 'Nationwide');
+  wx_text($im, $fs, 8, 8 + intval($fs * 1.05), 'Day ' . $day . ': Chance of ' . $label . '  (' . $vname . ')', $black, $font);
   $cyc = substr($cycle, 0, 4) . '-' . substr($cycle, 4, 2) . '-' . substr($cycle, 6, 2) . ' ' . substr($cycle, 8, 2) . 'Z';
-  wx_text($im, intval($fs * 0.7), 8, 6 + $fs + intval($fs * 0.7) + 2, 'WPC probability data, cycle ' . $cyc, $gray, $font);
-  /* legend: same as the browser-drawn filled maps (WX.legend): font max(11, w/70), swatch 1.4 x fs by fs,
-     white panel behind, upper left */
-  $lf = max(11, intval(round($w / 70)));
+  $cs = intval($fs * 0.8);
+  $y2 = 8 + intval($fs * 1.05) + intval($cs * 1.35);
+  wx_text($im, $cs, 8, $y2, 'WPC probability data, cycle ' . $cyc, $gray, $font);
+  wx_text($im, $cs, 8, $y2 + intval($cs * 1.35), 'Valid ' . ppp_span_text($cycle, $fh), $black, $font);
+  /* legend: upper left of the map, white panel behind */
+  $lf = max(14, intval(round($w / 56)));
   $items = array(array($blue, 'Slight: at least 10%'), array($green, 'Moderate: at least 40%'), array($red, 'High: at least 70%'));
   $lw = 0;
   foreach ($items as $it) {
-    if ($font) { $bb = imagettfbbox($lf, 0, $font, $it[1]); $tw = abs($bb[2] - $bb[0]); } else { $tw = imagefontwidth(3) * strlen($it[1]); }
+    if ($font) { $bb = imagettfbbox($lf, 0, $font, $it[1]); $tw = abs($bb[2] - $bb[0]); } else { $tw = imagefontwidth(5) * strlen($it[1]); }
     $lw = max($lw, $tw);
   }
+  $rowH = $lf + 8;
   $panel = imagecolorallocatealpha($im, 255, 255, 255, 19); /* about 85% opaque */
   imagealphablending($im, true);
-  imagefilledrectangle($im, 6, $top + 6, intval(6 + $lw + $lf * 1.4 + 20), intval($top + 6 + count($items) * ($lf + 6) + 8), $panel);
+  imagefilledrectangle($im, 6, $top + 6, intval(6 + $lw + $lf * 1.4 + 20), intval($top + 6 + count($items) * $rowH + 8), $panel);
   $box = imagecolorallocate($im, 102, 102, 102);
   $lx = 10;
   foreach ($items as $i => $it) {
-    $ly = $top + 10 + $i * ($lf + 6);
+    $ly = $top + 10 + $i * $rowH;
     imagefilledrectangle($im, $lx, $ly, intval($lx + $lf * 1.4), $ly + $lf, $it[0]);
     imagerectangle($im, $lx, $ly, intval($lx + $lf * 1.4), $ly + $lf, $box);
     wx_text($im, $lf, intval($lx + $lf * 1.4 + 6), $ly + $lf, $it[1], $black, $font);

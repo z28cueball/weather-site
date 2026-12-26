@@ -14,7 +14,8 @@
    Grid: 7000 x 3500, first pixel center 54.995N 129.995W, 0.01 degree steps, rows north to south.
    Colors: snow in blues, all rain types (and rain mixed with hail) in greens/yellows/reds, by reflectivity.
    Shown where reflectivity is at least 5 dBZ and the type is a precipitation type.
-   Cached 3 minutes in cache/; an older copy is served if MRMS cannot be reached. Needs GD and zlib. */
+   Saved in cache/ and served while MRMS has no newer file; otherwise redrawn before serving.
+   An older copy is served, with a warning drawn on it, only if MRMS cannot be reached. Needs GD and zlib. */
 require __DIR__ . '/common.php';
 
 $view = isset($_GET['view']) ? $_GET['view'] : 'ne';
@@ -358,7 +359,7 @@ function ptype_render($view, &$validStamp) {
   ptype_text($im, 14, 8, 27, 'Valid ' . $dt->format('g:i A T D M j Y') . '.  Radar data: NOAA MRMS.', $black, $font);
 
   /* legend: Rain and Snow gradient bars with dBZ labels */
-  $lf = max(11, intval(round($w / 70)));
+  $lf = max(14, intval(round($w / 56))); /* legend text, same size as the winter chance map legends */
   $barW = intval($lf * 12); $barH = $lf;
   $lx = 10; $ly = $top + 10;
   $panel = imagecolorallocatealpha($im, 255, 255, 255, 19);
@@ -393,14 +394,35 @@ function ptype_render($view, &$validStamp) {
   return $png;
 }
 
-$have = is_file($path) && filesize($path) > 0;
-if ($have && wx_fresh($path, $maxAge)) wx_serve($path, 'image/png', 'fresh');
-if ($have) {
-  wx_serve_later($path, 'image/png', 'stale-refreshing');
-  if (wx_lock_refresh('ptype_' . $view)) { $vs = null; $png = ptype_render($view, $vs); if ($png) wx_save($path, $png); }
-  exit;
+/* Freshness: the newest PrecipFlag file stamp in MRMS's directory listing (cached 60 s). */
+function ptype_newest() {
+  return wx_signal('ptype_newest', function () {
+    $flags = ptype_list('PrecipFlag', 'MRMS_PrecipFlag_00.00_');
+    return $flags ? $flags[count($flags) - 1][0] : null;
+  });
 }
-$vs = null;
-$png = ptype_render($view, $vs);
-if ($png) { wx_save($path, $png); wx_serve($path, 'image/png', 'refreshed'); }
-wx_fail('MRMS precipitation type radar not available');
+function ptype_is_current($path) {
+  $n = ptype_newest();
+  if ($n === null) return wx_fresh($path, 180) ? true : null;
+  $m = wx_meta_read($path);
+  if (!isset($m['newest'])) return false;
+  /* The drawn file can be a little older than the newest listed if it had no matching reflectivity file. */
+  return $m['newest'] === $n || (isset($m['stamp']) && $m['stamp'] === $n);
+}
+function ptype_refresh_checked($path) {
+  global $view;
+  $n = ptype_newest();
+  $vs = null;
+  $png = ptype_render($view, $vs);
+  if (!$png) return false;
+  wx_save($path, $png);
+  $meta = array('newest' => $n, 'stamp' => $vs);
+  if ($vs) {
+    $d = new DateTime('@' . ptype_stamp_time($vs));
+    $d->setTimezone(new DateTimeZone('America/New_York'));
+    $meta['label'] = $d->format('g:i A M j');
+  }
+  wx_meta_write($path, $meta);
+  return true;
+}
+wx_serve_checked($path, 'image/png', 'ptype_' . $view, 'ptype_is_current', 'ptype_refresh_checked', 'MRMS unavailable', 180);

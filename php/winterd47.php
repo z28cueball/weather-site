@@ -8,7 +8,8 @@
      00Z cycle: Day 4 = f096, Day 5 = f120, Day 6 = f144, Day 7 = f168
      12Z cycle: Day 4 = f084, Day 5 = f108, Day 6 = f132, Day 7 = f156
    The cycle whose Day 4 file is newer is used.
-   Cached 30 minutes in cache/d47_dayN.geojson; the older copy is served if WPC cannot be reached. */
+   Saved in cache/d47_dayN.geojson and served while WPC's KMZ file has not changed (Last-Modified);
+   otherwise fetched again before serving. The older copy is served, with wx_warning, only if WPC cannot be reached. */
 require __DIR__ . '/common.php';
 
 $day = isset($_GET['day']) ? intval($_GET['day']) : 0;
@@ -140,11 +141,35 @@ function d47_refresh($day, $path) {
   return true;
 }
 
-if (is_file($path) && filesize($path) > 0) {
-  $stale = !wx_fresh($path, $maxAge);
-  wx_serve_later($path, 'application/json', $stale ? 'stale-refreshing' : 'fresh');
-  if ($stale && wx_lock_refresh('d47_day' . $day)) d47_refresh($day, $path);
-  exit;
+/* Freshness: Last-Modified (HEAD) of the Day 4-7 KMZ files. The newer of the 00Z (f096) and 12Z (f084)
+   Day 4 files tells which cycle is current; the file for this day of that cycle gives the signal. */
+function d47_signal($day) {
+  return wx_signal('d47_day' . $day, function () use ($day) {
+    $a = wx_head(d47_url(96));
+    $b = wx_head(d47_url(84));
+    $oka = $a !== null && $a['code'] >= 200 && $a['code'] < 300;
+    $okb = $b !== null && $b['code'] >= 200 && $b['code'] < 300;
+    if (!$oka && !$okb) return null;
+    $twelve = $okb && (!$oka || ($b['mtime'] !== null && $a['mtime'] !== null && $b['mtime'] > $a['mtime']));
+    $fh = ($twelve ? 84 : 96) + 24 * ($day - 4);
+    $h = ($day == 4) ? ($twelve ? $b : $a) : wx_head(d47_url($fh));
+    if ($h === null || $h['code'] < 200 || $h['code'] >= 300) return null;
+    if ($h['mtime'] === null && $h['etag'] === null) return null;
+    return $fh . ':' . ($h['mtime'] !== null ? $h['mtime'] : $h['etag']);
+  });
 }
-if (d47_refresh($day, $path)) wx_serve($path, 'application/json', 'refreshed');
-wx_fail('WPC Day 4-7 Winter Weather Outlook data not available');
+function d47_is_current($path) {
+  global $day;
+  $sig = d47_signal($day);
+  if ($sig === null) return wx_fresh($path, 1800) ? true : null;
+  $m = wx_meta_read($path);
+  return isset($m['sig']) && $m['sig'] === $sig;
+}
+function d47_refresh_checked($path) {
+  global $day;
+  $sig = d47_signal($day);
+  if (!d47_refresh($day, $path)) return false;
+  wx_meta_write($path, array('sig' => $sig));
+  return true;
+}
+wx_serve_checked($path, 'application/json', 'd47_day' . $day, 'd47_is_current', 'd47_refresh_checked', 'WPC unavailable', 1800);
