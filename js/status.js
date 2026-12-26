@@ -214,9 +214,18 @@
   function pppBand(v) { return v >= 0.70 ? 'at least 70%' : v >= 0.40 ? 'at least 40%' : v >= 0.10 ? 'at least 10%' : null; }
   var PPP_PRODS = [['pw24ige4p00', '4" or more of snow'], ['pw24ige8p00', '8" or more of snow'], ['pw24ige12p0', '12" or more of snow'], ['pz24ige0p25', '0.25" or more of ice']];
 
+  /* If a site PHP file served an older saved copy while it refreshes, the Upcoming hazards list is
+     built again once the refreshed copy is served. */
+  var hazardsAgain = null;
   function getJSON(url) {
-    return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (j) { if (!j || typeof j !== 'object') throw new Error('bad data'); return j; });
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (WX.isStale(r)) WX.whenFresh(url, function () {
+        if (url === 'php/wsocounty.php') wsoImgSample = null;
+        if (!hazardsAgain) hazardsAgain = setTimeout(function () { hazardsAgain = null; upcomingHazards(); }, 500);
+      });
+      return r.json();
+    }).then(function (j) { if (!j || typeof j !== 'object') throw new Error('bad data'); return j; });
   }
   function snapshot(fc) { return fc ? Promise.resolve(fc) : Promise.reject(new Error('no snapshot')); }
 

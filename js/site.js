@@ -43,6 +43,56 @@
   function bust(url) { return url + (url.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now(); }
   WX.bust = bust;
 
+  /* Site PHP files (php/...) send an older saved copy right away when it is more than 30 minutes old
+     (X-WX-Cache: stale-refreshing) and refresh it after sending. When a response was such a copy,
+     ask again every few seconds until the refreshed copy is served, then call onFresh with that response.
+     Gives up after about three minutes; the older copy then stays until the page is loaded again. */
+  var STALE_DELAYS = [3000, 4000, 6000, 8000, 10000, 15000, 20000, 30000, 30000, 30000];
+  function sitePhp(u) { return typeof u === 'string' && u.indexOf('php/') === 0 && window.location.protocol !== 'file:' && !!window.fetch; }
+  function staleLater(attempt, fn) {
+    if (attempt >= STALE_DELAYS.length) return null;
+    return setTimeout(fn, STALE_DELAYS[attempt]);
+  }
+  WX.sitePhp = sitePhp;
+  WX.staleLater = staleLater;
+  WX.isStale = function (r) { return r.headers.get('X-WX-Cache') === 'stale-refreshing'; };
+  var watching = {};
+  function whenFresh(url, onFresh, asJSON) {
+    /* One watch per address: a redraw that gets an older copy again does not start a second watch. */
+    if (watching[url]) { watching[url].push(onFresh); return; }
+    watching[url] = [onFresh];
+    function finish(arg) {
+      var fns = watching[url] || [];
+      delete watching[url];
+      fns.forEach(function (fn) { fn(arg); });
+    }
+    function again(attempt) {
+      if (attempt >= STALE_DELAYS.length) { delete watching[url]; return; }
+      staleLater(attempt, function () {
+        fetch(url, { cache: 'no-store' }).then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          if (WX.isStale(r)) { again(attempt + 1); return null; }
+          if (!asJSON) { finish(r); return null; }
+          return r.json().then(function (j) { finish(j); });
+        }).catch(function () { again(attempt + 1); });
+      });
+    }
+    again(0);
+  }
+  /* JSON from a site PHP file: if an older saved copy was served, fetch again until the refreshed copy
+     is served, then call onFresh(json). */
+  WX.whenFresh = function (url, onFresh) { whenFresh(url, onFresh, true); };
+  /* Image from a site PHP file: same, then call onFresh() once the refreshed copy is served. */
+  WX.whenImageFresh = function (url, onFresh) { whenFresh(url, onFresh, false); };
+  /* Cards drawn on a canvas from site PHP data, redrawn when a refreshed copy has replaced an older one. */
+  var drawnCards = [];
+  WX.redrawDrawn = function () {
+    drawnCards = drawnCards.filter(function (c) { return c.canvas.isConnected; });
+    /* The outline WWA map is not drawn from site PHP data and is left as it is. */
+    drawnCards.forEach(function (c) { if (c.sp.draw !== WX.drawWWA) Promise.resolve(c.sp.draw(c.canvas, c.sp)).catch(function () {}); });
+  };
+  WX.trackDrawn = function (canvas, sp) { drawnCards.push({ canvas: canvas, sp: sp }); };
+
   /* Resolve a thumbnail spec to a URL (async for sources that list their latest frame). */
   function resolveSrc(spec, cb) {
     if (spec.cod) {
@@ -98,6 +148,7 @@
       if (sp.draw) {
         canvas = document.createElement('canvas');
         holder.appendChild(canvas);
+        WX.trackDrawn(canvas, sp);
         Promise.resolve(sp.draw(canvas, sp)).catch(function (e) { fail(String(e && e.message || e)); });
         if (sp.refresh) addTimer(setInterval(function () { Promise.resolve(sp.draw(canvas, sp)).catch(function () {}); }, sp.refresh * 1000));
         return;
@@ -107,16 +158,44 @@
       img.loading = 'lazy';
       var myImg = img;
       holder.appendChild(img);
+      var loadGen = 0;
+      /* Site PHP image: read it with fetch so the X-WX-Cache header can be checked. If an older saved
+         copy was served, show it, then fetch again until the refreshed copy is served and show that. */
+      function loadPhp(src, gen, attempt) {
+        fetch(src, { cache: 'no-store' }).then(function (r) {
+          if (myImg !== img || gen !== loadGen) return null;
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          var stale = WX.isStale(r);
+          var type = r.headers.get('Content-Type') || '';
+          return r.blob().then(function (b) {
+            if (myImg !== img || gen !== loadGen) return;
+            if (type.indexOf('image/') !== 0) throw new Error('not an image');
+            myImg.src = URL.createObjectURL(b);
+            if (stale) {
+              var t = staleLater(attempt, function () { loadPhp(src, gen, attempt + 1); });
+              if (t) addTimer(t);
+            }
+          });
+        }).catch(function () {
+          if (myImg !== img || gen !== loadGen) return;
+          /* First try failed: load it as a normal image, which falls back to the snapshot on error.
+             A later try failed: keep the copy already shown. */
+          if (attempt === 0) myImg.src = src;
+        });
+      }
       function load(first) {
+        var gen = ++loadGen;
         resolveSrc(sp, function (u) {
-          if (myImg !== img) return;
+          if (myImg !== img || gen !== loadGen) return;
           if (!u) { fail('Could not find the current image address.'); return; }
           if (sp.fallback && window.location.protocol === 'file:') u = sp.fallback;
           myImg.onerror = function () {
             if (sp.fallback && myImg.dataset.fellBack !== '1') { myImg.dataset.fellBack = '1'; myImg.src = sp.fallback; return; }
             fail('The source did not return an image.');
           };
-          myImg.src = (sp.nobust && first) ? u : (sp.nobust ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now() : bust(u));
+          var src = (sp.nobust && first) ? u : (sp.nobust ? u + (u.indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now() : bust(u));
+          if (sitePhp(u)) loadPhp(src, gen, 0);
+          else myImg.src = src;
         });
       }
       load(true);

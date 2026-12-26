@@ -450,6 +450,11 @@
     if (!winterData[live]) {
       winterData[live] = fetch(live, { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (WX.isStale(r)) WX.whenFresh(live, function (fc) {
+          if (!fc || !fc.features) return;
+          winterData[live] = Promise.resolve({ fc: fc, live: true });
+          WX.redrawDrawn();
+        });
         return r.json();
       }).then(function (fc) {
         if (!fc || !fc.features) throw new Error('bad data');
@@ -491,7 +496,18 @@
       var img = new Image();
       img.onload = function () { resolve(img); };
       img.onerror = function () { reject(new Error('WSO image not available')); };
-      img.src = 'php/wsoimg.php?type=' + type + '&day=' + day + '&view=' + view;
+      var wsoUrl = 'php/wsoimg.php?type=' + type + '&day=' + day + '&view=' + view;
+      if (!WX.sitePhp(wsoUrl)) { img.src = wsoUrl; return; }
+      /* Read through fetch so the X-WX-Cache header can be checked; if an older saved copy was served,
+         the card is drawn again once the refreshed copy is served. */
+      fetch(wsoUrl, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        var stale = WX.isStale(r);
+        return r.blob().then(function (b) {
+          img.src = URL.createObjectURL(b);
+          if (stale) WX.whenImageFresh(wsoUrl, function () { if (canvas.isConnected) WX.redrawDrawn(); });
+        });
+      }).catch(function () { img.src = wsoUrl; });
     }).then(function (img) {
       var m = WX.setupCanvas(canvas, view, view === 'conus' ? 1200 : 1000, 44);
       var ctx = m.ctx;
@@ -573,8 +589,16 @@
   WX.drawD47 = function (canvas, spec) {
     var day = spec.day;
     if (!d47Data[day]) {
-      d47Data[day] = fetch('php/winterd47.php?day=' + day, { cache: 'no-store' }).then(function (r) {
+      var d47url = 'php/winterd47.php?day=' + day;
+      d47Data[day] = fetch(d47url, { cache: 'no-store' }).then(function (r) {
         if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (WX.isStale(r)) WX.whenFresh(d47url, function (fc) {
+          if (!fc || !fc.features) return;
+          d47Data[day] = Promise.resolve(fc);
+          var srcEl = document.getElementById('d47-src');
+          if (srcEl) { delete srcEl.dataset.updated; if (srcEl._wxUpdated) srcEl._wxUpdated.nodeValue = ''; }
+          WX.redrawDrawn();
+        });
         return r.json();
       }).then(function (fc) {
         if (!fc || !fc.features) throw new Error('bad data');
@@ -600,7 +624,8 @@
       var srcEl = document.getElementById('d47-src');
       if (srcEl && fc.updated && !srcEl.dataset.updated) {
         srcEl.dataset.updated = '1';
-        srcEl.appendChild(document.createTextNode(' Updated ' + fc.updated + '.'));
+        if (!srcEl._wxUpdated) { srcEl._wxUpdated = document.createTextNode(''); srcEl.appendChild(srcEl._wxUpdated); }
+        srcEl._wxUpdated.nodeValue = ' Updated ' + fc.updated + '.';
       }
       var sub = (fc.updated ? 'Updated ' + fc.updated : '') +
         (fc.valid_start ? (fc.updated ? ', ' : '') + 'valid 12Z ' + d47Date(fc.valid_start) + ' to 12Z ' + d47Date(fc.valid_end) : '');
