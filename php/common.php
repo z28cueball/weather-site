@@ -11,8 +11,10 @@ function wx_cache_path($name) {
   return WX_CACHE_DIR . '/' . $name;
 }
 
+$GLOBALS['wx_t_fetch'] = 0.0; /* TEMP timing */
 /* Download a URL. Returns the body or null. */
 function wx_fetch($url, $timeout = 25) {
+  $t0 = microtime(true);
   if (function_exists('curl_init')) {
     $c = curl_init($url);
     curl_setopt_array($c, array(
@@ -25,10 +27,12 @@ function wx_fetch($url, $timeout = 25) {
     $body = curl_exec($c);
     $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
     curl_close($c);
+    $GLOBALS['wx_t_fetch'] += microtime(true) - $t0;
     return ($body !== false && $code >= 200 && $code < 300) ? $body : null;
   }
   $ctx = stream_context_create(array('http' => array('timeout' => $timeout, 'user_agent' => 'weather-site (robnoll.com)')));
   $body = @file_get_contents($url, false, $ctx);
+  $GLOBALS['wx_t_fetch'] += microtime(true) - $t0;
   return $body === false ? null : $body;
 }
 
@@ -48,6 +52,7 @@ function wx_serve($path, $type, $state) {
   header('Cache-Control: no-cache');
   header('X-WX-Cache: ' . $state);
   header('X-WX-Cache-Time: ' . gmdate('c', filemtime($path)));
+  header('X-WX-Timing: fetch=' . round($GLOBALS['wx_t_fetch'], 3) . ' total=' . round(microtime(true) - $_SERVER['REQUEST_TIME_FLOAT'], 3) . (isset($GLOBALS['wx_t_lut']) ? ' lut=' . $GLOBALS['wx_t_lut'] : '')); /* TEMP */
   readfile($path);
   exit;
 }
@@ -204,6 +209,7 @@ function wx_signal($name, $fn, $ttl = 60) {
 
 /* HEAD request. Returns array('code' => HTTP code, 'mtime' => Last-Modified epoch or null, 'etag' => ETag or null), or null on failure. */
 function wx_head($url, $timeout = 15) {
+  $t0 = microtime(true);
   if (!function_exists('curl_init')) return null;
   $lm = null; $etag = null;
   $c = curl_init($url);
@@ -223,6 +229,7 @@ function wx_head($url, $timeout = 15) {
   curl_exec($c);
   $code = curl_getinfo($c, CURLINFO_RESPONSE_CODE);
   curl_close($c);
+  $GLOBALS['wx_t_fetch'] += microtime(true) - $t0;
   if (!$code) return null;
   return array('code' => $code, 'mtime' => $lm, 'etag' => $etag);
 }
