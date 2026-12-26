@@ -129,6 +129,8 @@ function wx_read_geotiff($b) {
     for ($i = 0; $i < $cnt; $i++) {
       if ($typ == 3) $out[] = $u16($start + 2 * $i);
       elseif ($typ == 4) $out[] = $u32($start + 4 * $i);
+      elseif ($typ == 12) { $v = unpack($le ? 'e' : 'E', substr($b, $start + 8 * $i, 8)); $out[] = $v[1]; }
+      elseif ($typ == 2) $out[] = substr($b, $start, $cnt);
       else throw new Exception('tag type ' . $typ);
     }
     return $out;
@@ -157,7 +159,12 @@ function wx_read_geotiff($b) {
     throw new Exception('floating point predictor not supported');
   } elseif ($pred != 1) throw new Exception('predictor ' . $pred);
   if (strlen($data) < $W * $H * 4) throw new Exception('short image data');
-  return array($W, $H, $data, $le);
+  /* Grid definition from the header: size, ModelPixelScale (33550), ModelTiepoint (33922), projection name (34737). */
+  $scale = isset($tags[33550]) ? $vals(33550) : array();
+  $tie = isset($tags[33922]) ? $vals(33922) : array();
+  $ascii = isset($tags[34737]) ? $vals(34737) : array();
+  $grid = array('w' => $W, 'h' => $H, 'scale' => $scale, 'tie' => $tie, 'name' => isset($ascii[0]) ? $ascii[0] : '');
+  return array($W, $H, $data, $le, $grid);
 }
 
 /* ---------------- projection (same as the site's browser maps) ---------------- */
@@ -172,11 +179,14 @@ function wx_lcc_fwd($lon, $lat) {
   return array($rho * sin($th), $rho0 - $rho * cos($th));
 }
 function wx_lcc_inv($x, $y) {
-  $R = 6378137.0; $D = M_PI / 180;
-  $p1 = 33 * $D; $p2 = 45 * $D;
-  $n = log(cos($p1) / cos($p2)) / log(tan(M_PI / 4 + $p2 / 2) / tan(M_PI / 4 + $p1 / 2));
-  $F = cos($p1) * pow(tan(M_PI / 4 + $p1 / 2), $n) / $n;
-  $rho0 = $R * $F / pow(tan(M_PI / 4 + 39 * $D / 2), $n);
+  static $R = 6378137.0, $D = null, $n = null, $F = null, $rho0 = null;
+  if ($n === null) { /* fixed projection constants, computed once */
+    $D = M_PI / 180;
+    $p1 = 33 * $D; $p2 = 45 * $D;
+    $n = log(cos($p1) / cos($p2)) / log(tan(M_PI / 4 + $p2 / 2) / tan(M_PI / 4 + $p1 / 2));
+    $F = cos($p1) * pow(tan(M_PI / 4 + $p1 / 2), $n) / $n;
+    $rho0 = $R * $F / pow(tan(M_PI / 4 + 39 * $D / 2), $n);
+  }
   $rho = ($n < 0 ? -1 : 1) * sqrt($x * $x + ($rho0 - $y) * ($rho0 - $y));
   $th = atan2($x, $rho0 - $y);
   $lon = ($th / $n) / $D - 96;
@@ -208,7 +218,7 @@ function wx_text($im, $size, $x, $y, $text, $color, $font, $stroke = null) {
 }
 
 function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle, $fh) {
-  list($SW, $SH, $data, $le) = wx_read_geotiff($tif);
+  list($SW, $SH, $data, $le, $grid) = wx_read_geotiff($tif);
   $unpackFmt = $le ? 'g' : 'G';
 
   if ($view === 'ne') { $bbox = array(-80.8, 40.3, -66.7, 47.6); $scale = 700.0; $counties = true; }
@@ -277,32 +287,35 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle, $fh) {
       }
     }
   };
-  $fillStates(wx_load_js_geojson('states.js', 'WX_STATES'), $white, $water);
+  $statesFc = wx_load_js_geojson('states.js', 'WX_STATES');
+  $fillStates($statesFc, $white, $water);
 
-  /* source grid: web mercator, 1000 m pixels */
-  $R = 6378137.0;
-  $X0 = -13891219.958231343; $Y0 = 6341223.357938636;
+  /* source grid: web mercator. Each output pixel's source cell is looked up in a table saved per view
+     (built on the first draw, rebuilt if the WPC grid definition in the file header changes). */
+  $GLOBALS['wx_lut_mtime_before'] = @filemtime(wx_cache_path('ppp_lut_' . $view . '.bin'));
+  $lut = wx_ppp_lookup($view, $w, $h, $xmin, $ymax, $scale, $SW, $SH, $grid);
+  $GLOBALS['wx_t_lut'] = (@filemtime(wx_cache_path('ppp_lut_' . $view . '.bin')) !== $GLOBALS['wx_lut_mtime_before'] || !is_file(wx_cache_path('ppp_lut_' . $view . '.bin'))) ? 'built' : 'reused'; /* TEMP */
+  $lutBase = $lut['base'];
+  $lutData = $lut['data'];
+  $rowBytes = $w * 4;
   for ($py = 0; $py < $h; $py++) {
-    $Y = $ymax - ($py + 0.5) * $scale;
+    $row = unpack('V*', substr($lutData, $lutBase + $py * $rowBytes, $rowBytes));
+    $pyTop = $py + $top;
     for ($px = 0; $px < $w; $px++) {
-      $X = $xmin + ($px + 0.5) * $scale;
-      list($lon, $lat) = wx_lcc_inv($X, $Y);
-      $mx = $R * deg2rad($lon);
-      $my = $R * log(tan(M_PI / 4 + deg2rad($lat) / 2));
-      $c = intval(floor(($mx - $X0) / 1000.0));
-      $r = intval(floor(($Y0 - $my) / 1000.0));
-      if ($c < 0 || $c >= $SW || $r < 0 || $r >= $SH) continue;
-      $v = unpack($unpackFmt, substr($data, 4 * ($r * $SW + $c), 4));
+      $idx = $row[$px + 1];
+      if ($idx === 0xFFFFFFFF) continue;
+      $v = unpack($unpackFmt, substr($data, 4 * $idx, 4));
       $v = $v[1];
       if ($v < 0.10) continue;
-      imagesetpixel($im, $px, $py + $top, $v >= 0.70 ? $red : ($v >= 0.40 ? $green : $blue));
+      imagesetpixel($im, $px, $pyTop, $v >= 0.70 ? $red : ($v >= 0.40 ? $green : $blue));
     }
   }
+  unset($lut, $lutData, $row);
   unset($data);
 
   imagefilledrectangle($im, 0, 0, $w - 1, $top - 1, $white); /* clear title area in case lines ran into it */
   if ($counties) $drawFc(wx_load_js_geojson('counties.js', 'WX_COUNTIES'), imagecolorallocate($im, 160, 160, 160), 1);
-  $drawFc(wx_load_js_geojson('states.js', 'WX_STATES'), imagecolorallocate($im, 64, 64, 64), 1);
+  $drawFc($statesFc, imagecolorallocate($im, 64, 64, 64), 1);
   imagefilledrectangle($im, 0, 0, $w - 1, $top - 1, $white);
 
   /* titles and legend: larger and bold, in the band above the map (title, run, valid span) and a compact legend panel */
@@ -341,4 +354,83 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle, $fh) {
   $png = ob_get_clean();
   imagedestroy($im);
   return $png;
+}
+
+/* ---------------- saved per-pixel lookup of the WPC source grid ----------------
+   File cache/ppp_lut_<view>.bin:
+     'PPPLUT1\n' (8 bytes), header length (uint32 LE), header JSON, then w*h source cell indexes
+     (uint32 LE, row by row; 0xFFFFFFFF = outside the source grid).
+   The header holds the output size and the GeoTIFF grid definition the table was built for:
+   width, height, ModelPixelScale, ModelTiepoint and the GeoAsciiParams projection name. */
+
+/* Grid definition as a comparable string, or null if the file lacks a usable one. */
+function wx_ppp_grid_key($grid) {
+  if (count($grid['scale']) < 2 || count($grid['tie']) < 6) return null;
+  if (!($grid['scale'][0] > 0) || !($grid['scale'][1] > 0)) return null;
+  return json_encode(array($grid['w'], $grid['h'], $grid['scale'], $grid['tie'], $grid['name']), JSON_PRESERVE_ZERO_FRACTION);
+}
+
+/* Returns array('data' => string, 'base' => offset of the indexes). */
+function wx_ppp_lookup($view, $w, $h, $xmin, $ymax, $scale, $SW, $SH, $grid) {
+  $key = wx_ppp_grid_key($grid);
+  $want = json_encode(array('w' => $w, 'h' => $h, 'grid' => $key));
+  $path = wx_cache_path('ppp_lut_' . $view . '.bin');
+  $need = 12 + $w * $h * 4;
+  if ($key !== null) {
+    $got = wx_ppp_lookup_read($path, $want, $need);
+    if ($got !== null) return $got;
+  }
+  $lock = $key !== null ? wx_lock_wait('ppp_lut_' . $view, 60) : false;
+  if ($lock !== false && $lock !== true) {
+    /* Built by another request while this one waited? */
+    $got = wx_ppp_lookup_read($path, $want, $need);
+    if ($got !== null) { wx_unlock($lock); return $got; }
+  }
+  $body = wx_ppp_lookup_build($w, $h, $xmin, $ymax, $scale, $SW, $SH, $grid, $key !== null);
+  if ($key !== null && $lock !== false) {
+    $hdr = json_encode(array('w' => $w, 'h' => $h, 'grid' => $key));
+    wx_save($path, "PPPLUT1\n" . pack('V', strlen($hdr)) . $hdr . $body);
+  }
+  if ($lock !== false) wx_unlock($lock);
+  return array('data' => $body, 'base' => 0);
+}
+
+function wx_ppp_lookup_read($path, $want, $need) {
+  if (!is_file($path) || filesize($path) < $need) return null;
+  $s = @file_get_contents($path);
+  if ($s === false || substr($s, 0, 8) !== "PPPLUT1\n") return null;
+  $hl = unpack('V', substr($s, 8, 4)); $hl = $hl[1];
+  if ($hl > 4096 || strlen($s) !== 12 + $hl + ($need - 12)) return null;
+  if (substr($s, 12, $hl) !== $want) return null;
+  return array('data' => $s, 'base' => 12 + $hl);
+}
+
+/* Builds the indexes. With a usable grid definition, the file's own tiepoint and pixel scale are used;
+   otherwise the earlier fixed values (tiepoint -13891219.958231343, 6341223.357938636, 1000 m cells). */
+function wx_ppp_lookup_build($w, $h, $xmin, $ymax, $scale, $SW, $SH, $grid, $fromFile) {
+  $R = 6378137.0;
+  if ($fromFile) {
+    $sx = $grid['scale'][0]; $sy = $grid['scale'][1];
+    $ti = $grid['tie'][0]; $tj = $grid['tie'][1];
+    $X0 = $grid['tie'][3]; $Y0 = $grid['tie'][4];
+  } else {
+    $sx = 1000.0; $sy = 1000.0; $ti = 0.0; $tj = 0.0;
+    $X0 = -13891219.958231343; $Y0 = 6341223.357938636;
+  }
+  $parts = array();
+  for ($py = 0; $py < $h; $py++) {
+    $Y = $ymax - ($py + 0.5) * $scale;
+    $row = '';
+    for ($px = 0; $px < $w; $px++) {
+      $X = $xmin + ($px + 0.5) * $scale;
+      list($lon, $lat) = wx_lcc_inv($X, $Y);
+      $mx = $R * deg2rad($lon);
+      $my = $R * log(tan(M_PI / 4 + deg2rad($lat) / 2));
+      $c = intval(floor(($mx - $X0) / $sx + $ti));
+      $r = intval(floor(($Y0 - $my) / $sy + $tj));
+      $row .= pack('V', ($c < 0 || $c >= $SW || $r < 0 || $r >= $SH) ? 0xFFFFFFFF : $r * $SW + $c);
+    }
+    $parts[] = $row;
+  }
+  return implode('', $parts);
 }
