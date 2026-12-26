@@ -23,7 +23,7 @@ if (isset($_GET['spans'])) {
   header('Content-Type: application/json');
   header('Cache-Control: no-cache');
   $plan = ppp_plan('pw24ige4p00');
-  $sp = wx_cache_path('ppp_v3_spans.json');
+  $sp = wx_cache_path('ppp_v4_spans.json');
   if (is_array($plan)) {
     $out = array('cycle' => $plan['cycle'], 'days' => array());
     foreach ($plan['steps'] as $d => $fh) $out['days'][$d] = array('cycle' => $plan['cycle'], 'fh' => $fh, 'span' => ppp_span_text($plan['cycle'], $fh));
@@ -49,7 +49,7 @@ if ($day < 1 || $day > 3 || !isset($PRODS[$prod]) || !in_array($view, array('loc
 if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not available');
 
 
-$path = wx_cache_path('ppp_v3_' . $view . '_d' . $day . '_' . $prod . '.png'); /* v3: Day 1-3 periods from the newest run, larger legend and run text */
+$path = wx_cache_path('ppp_v4_' . $view . '_d' . $day . '_' . $prod . '.png'); /* v4: bundled TrueType font, larger title, run, span and legend text */
 
 function ppp_refresh($day, $prod, $label, $view, $path) {
   @set_time_limit(120);
@@ -100,7 +100,7 @@ function ppp_is_current($path) {
   return false;
 }
 
-wx_serve_checked($path, 'image/png', 'ppp_v3_' . $view . '_d' . $day . '_' . $prod,
+wx_serve_checked($path, 'image/png', 'ppp_v4_' . $view . '_d' . $day . '_' . $prod,
   'ppp_is_current',
   function ($path) use ($day, $prod, $view, $PRODS) { return ppp_refresh($day, $prod, $PRODS[$prod], $view, $path); },
   'WPC unavailable');
@@ -194,26 +194,6 @@ function wx_load_js_geojson($file, $var) {
   return json_decode($s, true);
 }
 
-/* Bold font for the titles and legend. */
-function wx_font_bold() {
-  foreach (array('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf',
-                 '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', '/usr/share/fonts/liberation/LiberationSans-Bold.ttf') as $f) if (is_file($f)) return $f;
-  return wx_font();
-}
-
-function wx_font() {
-  $c = array(
-    dirname(__DIR__) . '/fonts/DejaVuSans.ttf',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-    '/usr/share/fonts/dejavu/DejaVuSans.ttf',
-    '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
-    '/usr/share/fonts/liberation/LiberationSans-Regular.ttf',
-    '/Library/Fonts/Arial.ttf', 'C:/Windows/Fonts/arial.ttf',
-  );
-  foreach ($c as $f) if (is_file($f)) return $f;
-  return null;
-}
-
 function wx_text($im, $size, $x, $y, $text, $color, $font, $stroke = null) {
   if ($font) {
     if ($stroke !== null) {
@@ -247,8 +227,8 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle, $fh) {
   }
   $xmin = min($xs); $xmax = max($xs); $ymin = min($ys); $ymax = max($ys);
   $w = intval(($xmax - $xmin) / $scale); $h = intval(($ymax - $ymin) / $scale);
-  $fs = max(16, intval($w / 38)); /* title size; the band above the map holds three lines */
-  $top = 10 + intval($fs * 1.3) + intval($fs * 1.1) * 2 + 10;
+  $fs = 24; /* title size in points (bundled DejaVu Sans Bold); the band above the map holds three lines */
+  $top = 186;
 
   $im = imagecreatetruecolor($w, $h + $top);
   /* Shared look of the site's filled maps: light blue water, white land (states filled below, before the data). */
@@ -325,35 +305,35 @@ function wx_render_ppp($tif, $day, $prod, $label, $view, $cycle, $fh) {
   imagefilledrectangle($im, 0, 0, $w - 1, $top - 1, $white);
 
   /* titles and legend: larger and bold, in the band above the map (title, run, valid span) and a compact legend panel */
-  $font = wx_font_bold();
+  $font = wx_font(true);
   $black = imagecolorallocate($im, 0, 0, 0);
   $gray = imagecolorallocate($im, 40, 40, 40);
   $vname = $view === 'ne' ? 'Northeast' : ($view === 'local' ? 'Local' : 'Nationwide');
-  wx_text($im, $fs, 8, 8 + intval($fs * 1.05), 'Day ' . $day . ': Chance of ' . $label . '  (' . $vname . ')', $black, $font);
+  wx_text($im, $fs, 8, 44, 'Day ' . $day . ': Chance of ' . $label . '  (' . $vname . ')', $black, $font);
   $cyc = substr($cycle, 0, 4) . '-' . substr($cycle, 4, 2) . '-' . substr($cycle, 6, 2) . ' ' . substr($cycle, 8, 2) . 'Z';
-  $cs = intval($fs * 0.8);
-  $y2 = 8 + intval($fs * 1.05) + intval($cs * 1.35);
-  wx_text($im, $cs, 8, $y2, 'WPC probability data, cycle ' . $cyc, $gray, $font);
-  wx_text($im, $cs, 8, $y2 + intval($cs * 1.35), 'Valid ' . ppp_span_text($cycle, $fh), $black, $font);
+  $cs = 20;
+  wx_text($im, $cs, 8, 100, 'WPC probability data, cycle ' . $cyc, $gray, $font);
+  wx_text($im, $cs, 8, 156, 'Valid ' . ppp_span_text($cycle, $fh), $black, $font);
   /* legend: upper left of the map, white panel behind */
-  $lf = max(14, intval(round($w / 56)));
+  $lf = 20; /* legend text in points */
+  $bh = 26; /* legend color box height */
   $items = array(array($blue, 'Slight: at least 10%'), array($green, 'Moderate: at least 40%'), array($red, 'High: at least 70%'));
   $lw = 0;
   foreach ($items as $it) {
     if ($font) { $bb = imagettfbbox($lf, 0, $font, $it[1]); $tw = abs($bb[2] - $bb[0]); } else { $tw = imagefontwidth(5) * strlen($it[1]); }
     $lw = max($lw, $tw);
   }
-  $rowH = $lf + 8;
+  $rowH = $bh + 12;
   $panel = imagecolorallocatealpha($im, 255, 255, 255, 19); /* about 85% opaque */
   imagealphablending($im, true);
-  imagefilledrectangle($im, 6, $top + 6, intval(6 + $lw + $lf * 1.4 + 20), intval($top + 6 + count($items) * $rowH + 8), $panel);
+  imagefilledrectangle($im, 6, $top + 6, intval(6 + $lw + $bh * 1.4 + 22), intval($top + 6 + count($items) * $rowH + 6), $panel);
   $box = imagecolorallocate($im, 102, 102, 102);
   $lx = 10;
   foreach ($items as $i => $it) {
     $ly = $top + 10 + $i * $rowH;
-    imagefilledrectangle($im, $lx, $ly, intval($lx + $lf * 1.4), $ly + $lf, $it[0]);
-    imagerectangle($im, $lx, $ly, intval($lx + $lf * 1.4), $ly + $lf, $box);
-    wx_text($im, $lf, intval($lx + $lf * 1.4 + 6), $ly + $lf, $it[1], $black, $font);
+    imagefilledrectangle($im, $lx, $ly, intval($lx + $bh * 1.4), $ly + $bh, $it[0]);
+    imagerectangle($im, $lx, $ly, intval($lx + $bh * 1.4), $ly + $bh, $box);
+    wx_text($im, $lf, intval($lx + $bh * 1.4 + 8), $ly + $bh - 4, $it[1], $black, $font);
   }
   ob_start();
   imagepng($im, null, 6);

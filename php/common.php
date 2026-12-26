@@ -144,13 +144,29 @@ function wx_saved_text($path) {
   return $d->format('g:i A M j');
 }
 
+/* Fonts for text drawn on server-made images. The bundled DejaVu Sans files in ../fonts are used first,
+   because the web host has no system TrueType fonts; without them GD falls back to its small built-in font.
+   Returns a font file path, or null if none is available or GD has no FreeType support. */
+function wx_font($bold = false) {
+  if (!function_exists('imagettftext')) return null;
+  $name = $bold ? 'DejaVuSans-Bold.ttf' : 'DejaVuSans.ttf';
+  $lib = $bold ? 'LiberationSans-Bold.ttf' : 'LiberationSans-Regular.ttf';
+  $c = array(
+    dirname(__DIR__) . '/fonts/' . $name,
+    '/usr/share/fonts/truetype/dejavu/' . $name,
+    '/usr/share/fonts/dejavu/' . $name,
+    '/usr/share/fonts/truetype/liberation/' . $lib,
+    '/usr/share/fonts/liberation/' . $lib,
+  );
+  foreach ($c as $f) if (is_file($f)) return $f;
+  return null;
+}
+
 function wx_draw_warning($im, $text) {
   $w = imagesx($im); $h = imagesy($im);
   imagealphablending($im, true);
   $size = max(14, intval($w / 45));
-  $font = null;
-  foreach (array('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf',
-                 '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf') as $f) if (is_file($f)) { $font = $f; break; }
+  $font = wx_font(true);
   $bh = intval($size * 1.8);
   $bg = imagecolorallocate($im, 255, 236, 179);
   $fg = imagecolorallocate($im, 120, 0, 0);

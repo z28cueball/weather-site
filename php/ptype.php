@@ -23,7 +23,7 @@ if (!in_array($view, array('local', 'ne', 'conus'), true)) { http_response_code(
 if (!function_exists('imagecreatetruecolor')) wx_fail('PHP GD extension not available');
 
 $maxAge = 180;
-$path = wx_cache_path('ptype_' . $view . '.png');
+$path = wx_cache_path('ptype_v2_' . $view . '.png'); /* v2: bundled TrueType font, larger title and legend text */
 
 define('PTYPE_BASE', 'https://mrms.ncep.noaa.gov/2D/');
 
@@ -136,18 +136,13 @@ function ptype_png_crop($png, $x0, $x1, $y0, $y1) {
 }
 
 
-function ptype_font() {
-  foreach (array('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/dejavu/DejaVuSans.ttf',
-                 '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf', '/usr/share/fonts/liberation/LiberationSans-Regular.ttf') as $f) if (is_file($f)) return $f;
-  return null;
-}
-/* Text with the top-left at ($x, $y); $size in pixels. Falls back to the built-in GD font. */
+/* Text with the top-left at ($x, $y); $size in points, bundled DejaVu Sans Bold. Falls back to the built-in GD font. */
 function ptype_text($im, $size, $x, $y, $text, $color, $font) {
-  if ($font && function_exists('imagettftext')) imagettftext($im, $size * 0.75, 0, $x, $y + intval(round($size * 0.78)), $color, $font, $text);
+  if ($font && function_exists('imagettftext')) imagettftext($im, $size, 0, $x, $y + intval(round($size * 1.04)), $color, $font, $text);
   else imagestring($im, $size >= 15 ? 5 : ($size >= 12 ? 4 : 2), $x, $y, $text, $color);
 }
 function ptype_text_width($size, $text, $font) {
-  if ($font && function_exists('imagettfbbox')) { $bb = imagettfbbox($size * 0.75, 0, $font, $text); return abs($bb[2] - $bb[0]); }
+  if ($font && function_exists('imagettfbbox')) { $bb = imagettfbbox($size, 0, $font, $text); return abs($bb[2] - $bb[0]); }
   return imagefontwidth($size >= 15 ? 5 : ($size >= 12 ? 4 : 2)) * strlen($text);
 }
 
@@ -267,7 +262,7 @@ function ptype_render($view, &$validStamp) {
   $fmul = pow(2, $fp[2]) / pow(10, $fp[3]); $fref = $fp[1] / pow(10, $fp[3]);
   $rmul = pow(2, $rp[2]) / pow(10, $rp[3]); $rref = $rp[1] / pow(10, $rp[3]);
 
-  $top = 48;
+  $top = 76; /* white band above the map: title and valid time */
   $im = imagecreatetruecolor($w, $h + $top);
   $water = imagecolorallocate($im, 214, 230, 242);
   $land = imagecolorallocate($im, 244, 244, 240);
@@ -349,28 +344,30 @@ function ptype_render($view, &$validStamp) {
 
   /* title, valid time, credit */
   $black = imagecolorallocate($im, 0, 0, 0);
-  $font = ptype_font();
+  $font = wx_font(true);
   $vt = ptype_stamp_time($flag[0]);
   $tz = new DateTimeZone('America/New_York');
   $dt = new DateTime('@' . $vt);
   $dt->setTimezone($tz);
   $vname = $view === 'local' ? 'Local' : ($view === 'conus' ? 'Nationwide' : 'Northeast');
-  ptype_text($im, 19, 8, 4, 'Precipitation type radar, ' . $vname . ' (NOAA MRMS)', $black, $font);
-  ptype_text($im, 14, 8, 27, 'Valid ' . $dt->format('g:i A T D M j Y') . '.  Radar data: NOAA MRMS.', $black, $font);
+  ptype_text($im, 21, 8, 6, 'Precipitation type radar, ' . $vname . ' (NOAA MRMS)', $black, $font);
+  ptype_text($im, 17, 8, 42, 'Valid ' . $dt->format('g:i A T D M j Y') . '.  Radar data: NOAA MRMS.', $black, $font);
 
   /* legend: Rain and Snow gradient bars with dBZ labels */
-  $lf = max(14, intval(round($w / 56))); /* legend text, same size as the winter chance map legends */
-  $barW = intval($lf * 12); $barH = $lf;
+  $lf = 17; /* legend label size in points */
+  $nf = 14; /* dBZ number size in points */
+  $barW = 300; $barH = 24;
   $lx = 10; $ly = $top + 10;
   $panel = imagecolorallocatealpha($im, 255, 255, 255, 19);
   imagealphablending($im, true);
-  $labW = $lf * 3;
-  imagefilledrectangle($im, 6, $top + 6, $lx + $labW + $barW + 14, $ly + 2 * ($barH + $lf + 12) + $lf + 2, $panel);
+  $labW = 78;
+  $rowH = $barH + 30; /* bar plus the dBZ numbers under it */
+  imagefilledrectangle($im, 6, $top + 6, $lx + $labW + $barW + 16, $ly + 2 * $rowH + 22, $panel);
   $gray = imagecolorallocate($im, 60, 60, 60);
   $box = imagecolorallocate($im, 102, 102, 102);
   foreach (array(array('Rain', $rainStops), array('Snow', $snowStops)) as $i => $it) {
-    $yy = $ly + $i * ($barH + $lf + 12);
-    ptype_text($im, $lf + 2, $lx, $yy - 1, $it[0], $black, $font);
+    $yy = $ly + $i * $rowH;
+    ptype_text($im, $lf, $lx, $yy - 1, $it[0], $black, $font);
     $bx = $lx + $labW;
     for ($x = 0; $x < $barW; $x++) {
       $dbz = 5 + (65 - 5) * $x / max(1, $barW - 1);
@@ -380,11 +377,11 @@ function ptype_render($view, &$validStamp) {
     imagerectangle($im, $bx, $yy, $bx + $barW - 1, $yy + $barH, $box);
     foreach (array(5, 15, 25, 35, 45, 55, 65) as $d) {
       $x = $bx + intval(round(($d - 5) / 60 * ($barW - 1)));
-      $tw = ptype_text_width(11, strval($d), $font);
-      ptype_text($im, 11, max($bx, min($bx + $barW - $tw, $x - intval($tw / 2))), $yy + $barH + 2, strval($d), $gray, $font);
+      $tw = ptype_text_width($nf, strval($d), $font);
+      ptype_text($im, $nf, max($bx, min($bx + $barW - $tw, $x - intval($tw / 2))), $yy + $barH + 3, strval($d), $gray, $font);
     }
   }
-  ptype_text($im, 11, $lx, $ly + 2 * ($barH + $lf + 12) - 2, 'dBZ', $gray, $font);
+  ptype_text($im, $nf, $lx, $ly + 2 * $rowH - 3, 'dBZ', $gray, $font);
 
   ob_start();
   imagepng($im, null, 6);
